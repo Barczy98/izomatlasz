@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Interaktív 3D izomatlasz iskolásoknak: rétegenként bontható emberi izomzat magyar leírásokkal és kvízzel.">
+<meta name="theme-color" content="#0b7a83">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>Izomatlasz</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=Source+Serif+4:ital,opsz,wght@1,8..60,400&display=swap">
+<style>
+/* Layout: anatómiai tábla – középen a test „lemeze”, két oldalt csendes vezérlő- és adatlap-sávok; kvízben a kérdés a jobb sávba kerül, a test szabad marad.
+   Latin nevek dőlt antikvával, ahogy az anatómiai atlaszokban. */
+:root{
+  --bg:#eef2f4; --panel:#fbfcfc; --ink:#17222a; --muted:#5b6871; --line:#d5dde2;
+  --accent:#0b7a83; --accent-soft:#d7eeef; --accent-ink:#ffffff; --muscle:#9b2f28; --good:#2c8048; --bad:#b9420f;
+  --stage1:#fdfefe; --stage2:#dbe3e8;
+  --f-ui:"Archivo","Segoe UI",system-ui,sans-serif;
+  --f-latin:"Source Serif 4",Georgia,"Times New Roman",serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e1418; --panel:#141d23; --ink:#e3e9ed; --muted:#93a1ab; --line:#26333c;
+  --accent:#43c1c9; --accent-soft:#163a3e; --accent-ink:#06262a; --muscle:#e0756a; --good:#62c584; --bad:#f2925e;
+  --stage1:#27343d; --stage2:#0a0f12; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1418; --panel:#141d23; --ink:#e3e9ed; --muted:#93a1ab; --line:#26333c;
+  --accent:#43c1c9; --accent-soft:#163a3e; --accent-ink:#06262a; --muscle:#e0756a; --good:#62c584; --bad:#f2925e;
+  --stage1:#27343d; --stage2:#0a0f12; color-scheme:dark}
+
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-ui);font-size:14px;line-height:1.5}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.latin{font-family:var(--f-latin);font-style:italic}
+
+.app{height:100%;display:grid;grid-template-columns:272px minmax(0,1fr) 344px;grid-template-rows:auto minmax(0,1fr)}
+.bar{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
+  padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--line);background:var(--panel)}
+.brand{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.brand h1{font-weight:800;font-size:21px;letter-spacing:-.015em;margin:0;font-stretch:112%}
+.brand .sub{color:var(--muted);font-size:13px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:var(--bg);gap:2px}
+.seg button{border:0;background:transparent;padding:6px 16px;border-radius:999px;cursor:pointer;font-weight:600;color:var(--muted)}
+.seg button.on{background:var(--ink);color:var(--panel)}
+
+.left,.right{background:var(--panel);overflow:auto;padding:18px 18px 24px;display:flex;flex-direction:column;gap:24px}
+.left{border-right:1px solid var(--line)}
+.right{border-left:1px solid var(--line)}
+.lab{font-size:13px;font-weight:700;margin:0 0 10px}
+.lab small{font-weight:400;color:var(--muted)}
+
+/* bontás: keresztmetszet-szerű rétegsáv */
+.peel{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.peel button{border:0;border-left:1px solid var(--line);background:transparent;padding:0 0 8px;cursor:pointer;display:flex;flex-direction:column;gap:7px;font-size:12px;color:var(--muted);text-align:center}
+.peel button:first-child{border-left:0}
+.peel button i{display:block;height:22px}
+.peel button[data-p="0"] i{background:linear-gradient(#c96a5e 0 25%,#9b2f28 25% 50%,#7a231e 50% 75%,#e6dcc7 75%)}
+.peel button[data-p="1"] i{background:linear-gradient(transparent 0 25%,#9b2f28 25% 50%,#7a231e 50% 75%,#e6dcc7 75%)}
+.peel button[data-p="2"] i{background:linear-gradient(transparent 0 50%,#7a231e 50% 75%,#e6dcc7 75%)}
+.peel button[data-p="3"] i{background:linear-gradient(transparent 0 75%,#e6dcc7 75%)}
+.peel button.on{background:var(--accent-soft);color:var(--ink);font-weight:600}
+.peeldesc{font-size:13px;color:var(--muted);margin:10px 0 0;min-height:3em}
+.check{display:flex;gap:8px;align-items:center;cursor:pointer;margin-top:8px;color:var(--muted);font-size:13px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.ticks{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+.views{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:7px 10px;cursor:pointer;font-weight:600}
+.btn:hover{border-color:var(--ink)}
+.btn:disabled{opacity:.4;cursor:default;border-color:var(--line)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.search{width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.reg{margin-top:14px}
+.reg h3{font-size:12px;font-weight:700;margin:0 0 2px;color:var(--muted);display:flex;justify-content:space-between}
+.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.list button{width:100%;text-align:left;border:0;background:transparent;padding:6px 8px;border-radius:6px;cursor:pointer;display:flex;flex-direction:column;line-height:1.3}
+.list button:hover{background:var(--bg)}
+.list button.on{background:var(--accent-soft)}
+.list button.off span:first-child{text-decoration:line-through;color:var(--muted)}
+.list .latin{font-size:13px;color:var(--muted)}
+
+.stage{position:relative;min-height:0;background:radial-gradient(ellipse 70% 80% at 50% 42%,var(--stage1),var(--stage2))}
+.stage canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--panel);padding:5px 10px;border-radius:6px;font-size:12px;font-weight:600;transform:translate(14px,14px);white-space:nowrap}
+.hint{position:absolute;left:12px;top:12px;font-size:12px;color:var(--muted);background:color-mix(in srgb,var(--panel) 85%,transparent);padding:6px 10px;border-radius:8px;max-width:calc(100% - 24px);transition:opacity .6s}
+.hint.gone{opacity:0}
+.loading{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:12px;text-align:center;color:var(--muted)}
+.loading .barw{width:220px;max-width:70vw;height:4px;border-radius:9px;background:var(--line);overflow:hidden}
+.loading .barw i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+
+.card h2{font-weight:800;font-size:28px;line-height:1.1;margin:0;text-wrap:balance;letter-spacing:-.015em;font-stretch:108%}
+.card .latin{font-size:17px;color:var(--muted);margin-top:4px}
+.part{margin-top:14px;font-size:13px;padding:9px 12px;background:var(--bg);border-radius:8px}
+.part b{font-weight:700}
+.part .latin{display:block;font-size:13px;margin:2px 0 0}
+.tags{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
+.tag{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:2px 10px;color:var(--muted)}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
+.sect{border-top:1px solid var(--line);padding-top:14px;margin-top:18px}
+.sect p{margin:0;max-width:60ch}
+.oi{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:13px;margin:0}
+.oi dt{color:var(--muted)}
+.oi dd{margin:0}
+.note{font-size:12px;color:var(--muted);line-height:1.5}
+.note p{margin:0 0 6px}.note p:last-child{margin:0}
+.note a{color:var(--accent)}
+
+/* kvíz a jobb sávban */
+.quiz .ask{font-size:13px;color:var(--muted);margin:0}
+.quiz .target{font-weight:800;font-size:30px;line-height:1.1;margin:4px 0 0;color:var(--accent);letter-spacing:-.015em;font-stretch:108%;text-wrap:balance}
+.quiz .where{font-size:13px;color:var(--muted);margin-top:8px}
+.track{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.track i{width:12px;height:12px;border-radius:3px;background:var(--line)}
+.track i.g{background:var(--good)}.track i.b{background:var(--bad)}
+.score{font-size:14px;font-variant-numeric:tabular-nums;margin:0}
+.score b{font-size:22px}
+.fb{border-radius:10px;padding:12px 14px;margin-top:16px;font-size:14px}
+.fb.good{background:color-mix(in srgb,var(--good) 14%,transparent);color:var(--ink)}
+.fb.bad{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--ink)}
+.fb strong{display:block;font-size:15px;margin-bottom:2px}
+.fb.good strong{color:var(--good)}.fb.bad strong{color:var(--bad)}
+
+@media (max-width:960px){
+  .app{height:auto;grid-template-columns:minmax(0,1fr);grid-template-rows:auto}
+  .stage{height:66vh;order:2}
+  .right{order:3;border-left:0;border-top:1px solid var(--line)}
+  .left{order:4;border-right:0;border-top:1px solid var(--line)}
+  .left,.right{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));overflow:visible}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<style>:root{padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}body{margin:0}img{max-width:100%}</style>
+</head>
+<body>
+<div class="app">
+  <header class="bar">
+    <div class="brand"><h1>Izomatlasz</h1><span class="sub">Az emberi test, 1. fejezet: a vázizomzat</span></div>
+    <div class="seg" role="group" aria-label="Mód">
+      <button id="mode-explore" class="on">Felfedezés</button>
+      <button id="mode-quiz">Kvíz</button>
+    </div>
+  </header>
+
+  <aside class="left">
+    <section>
+      <p class="lab">Bontás rétegenként</p>
+      <div class="peel" id="peel">
+        <button data-p="0" class="on"><i></i>Felszín</button>
+        <button data-p="1"><i></i>2. réteg</button>
+        <button data-p="2"><i></i>3. réteg</button>
+        <button data-p="3"><i></i>Legmélyebb</button>
+      </div>
+      <p class="peeldesc" id="peeldesc"></p>
+      <label class="check"><input type="checkbox" id="ghost" checked> A levett rétegek halványan látszódjanak</label>
+    </section>
+    <section>
+      <p class="lab">Csontváz</p>
+      <label class="check" style="margin:0 0 8px"><input type="checkbox" id="skel" checked> Csontváz mutatása</label>
+      <input type="range" id="skelop" min="10" max="100" value="100" aria-label="Csontváz átlátszósága">
+      <div class="ticks"><span>átlátszó</span><span>teljes</span></div>
+    </section>
+    <section>
+      <p class="lab">Izmok szétszedése</p>
+      <input type="range" id="explode" min="0" max="100" value="0" aria-label="Szétszedés mértéke">
+      <div class="ticks"><span>együtt</span><span>szétszedve</span></div>
+    </section>
+    <section>
+      <p class="lab">Nézet</p>
+      <div class="views">
+        <button class="btn" data-v="front">Elöl</button>
+        <button class="btn" data-v="left">Bal</button>
+        <button class="btn" data-v="back">Hátul</button>
+        <button class="btn" data-v="right">Jobb</button>
+      </div>
+      <button class="btn" id="resetall" style="width:100%;margin-top:6px">Minden izom vissza</button>
+    </section>
+    <section>
+      <p class="lab">Izmok <small id="count"></small></p>
+      <input class="search" id="search" type="search" placeholder="Keresés magyar vagy latin névre">
+      <div id="list"></div>
+    </section>
+  </aside>
+
+  <main class="stage" id="stage">
+    <div class="loading" id="loading"><div>A 3D modell töltődik…</div><div class="barw"><i id="loadbar"></i></div><div id="loadtxt" style="font-size:12px;font-variant-numeric:tabular-nums">0%</div></div>
+    <div class="tip" id="tip" hidden></div>
+    <div class="hint" id="hint">Húzással forgatod, görgővel nagyítod, jobb gombbal mozgatod. Kattints egy izomra.</div>
+  </main>
+
+  <aside class="right">
+    <div class="card" id="card"></div>
+    <div class="note">
+      <p>A 3D modell valódi MRI-felvételekből készült (BodyParts3D, © The Database Center for Life Science, <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en" target="_blank" rel="noopener">CC BY-SA 2.1 JP</a>), kiegészítve a Z-Anatomy modelljeivel (Gauthier Kervyn, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>). Feldolgozás: <a href="https://github.com/JohanBellander/BodyExplorer" target="_blank" rel="noopener">BodyExplorer</a> (MIT).</p>
+      <p>A rétegeket a gép számolta ki a modell alapján, ezért egy-egy izomnál eltérhet a tankönyvi besorolástól. A magyar szövegeket érdemes biológiatanárral átnézetni.</p>
+    </div>
+  </aside>
+</div>
+
+<script src="lib/three.min.js"></script>
+<script src="lib/OrbitControls.js"></script>
+<script src="lib/GLTFLoader.js"></script>
+<script src="lib/meshopt_decoder.js"></script>
+<script src="lib/RoomEnvironment.js"></script>
+<script src="lib/data.js"></script>
+<script src="lib/layers.js"></script>
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+const MUS=window.MUS, RULES=window.RULES, LAYERS=window.LAYERS;
+const REG=Object.fromEntries(window.REGIONS);
+const PEEL_TXT=['Az összes izom látszik, a bőr alatti felszíni réteggel együtt.',
+  'A felszíni izmok levéve. Előtűnnek az alattuk fekvők, például a felkarizom és a gázlóizom.',
+  'Két réteg levéve. Látszanak a mély izmok, például a lapocka alatti izom, a kis farizom és a rekeszizom.',
+  'Csak a legmélyebb izmok maradtak, közvetlenül a csontokon.'];
+
+/* ---------- Jelenet ---------- */
+const stage=$('stage');
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+renderer.outputEncoding=THREE.sRGBEncoding;
+renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.0;
+stage.prepend(renderer.domElement);
+const scene=new THREE.Scene();
+const pmrem=new THREE.PMREMGenerator(renderer);
+scene.environment=pmrem.fromScene(new THREE.RoomEnvironment(),0.04).texture;
+const camera=new THREE.PerspectiveCamera(30,1,0.02,30);
+camera.position.set(1.0,1.0,3.6);
+const controls=new THREE.OrbitControls(camera,renderer.domElement);
+controls.target.set(0,0.85,0); controls.enableDamping=true; controls.dampingFactor=0.08;
+controls.minDistance=0.25; controls.maxDistance=6; controls.update();
+// műtermi megvilágítás: meleg fő fény elölről-felülről, hideg ellenfény hátulról a körvonalakhoz
+const key=new THREE.DirectionalLight(0xfff4ea,1.7); key.position.set(1.6,3.2,2.4); scene.add(key);
+const rim=new THREE.DirectionalLight(0xcfe2ff,1.1); rim.position.set(-1.8,1.6,-2.6); scene.add(rim);
+const rim2=new THREE.DirectionalLight(0xcfe2ff,0.6); rim2.position.set(2,1,-2.4); scene.add(rim2);
+scene.add(new THREE.HemisphereLight(0xffffff,0x4a2a26,0.25));
+
+const root=new THREE.Group(); root.rotation.x=-Math.PI/2; root.scale.setScalar(0.001); scene.add(root);
+
+/* ---------- Izom anyag: rostozottság + ínvégek + nedves fény ---------- */
+const NOISE=`
+float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
+float fib(vec3 q){vec2 c=vec2(dot(q,uU),dot(q,uV))*uFreq; float a=dot(q,uAxis);
+  c+=vec2(sin(a*9.),cos(a*7.))*1.5;
+  return .55*vn(c)+.3*vn(c*2.3+11.)+.15*vn(c*5.1+3.);}
+`;
+function muscleMaterial(color,o){
+  const m=new THREE.MeshPhysicalMaterial({color,roughness:o.conn?.5:.42,metalness:0,clearcoat:o.conn?.15:.35,clearcoatRoughness:.38,vertexColors:true,envMapIntensity:.55});
+  m.userData.u={uAxis:{value:o.axis},uU:{value:o.U},uV:{value:o.V},uScale:{value:o.scale},uRange:{value:o.range},uTendon:{value:o.tendon},uAmt:{value:o.conn?.35:1},uFreq:{value:o.conn?120:260}};
+  m.onBeforeCompile=sh=>{
+    Object.assign(sh.uniforms,m.userData.u);
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform float uScale;\nvarying vec3 vObj;')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nvObj=position*uScale;');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uAxis,uU,uV;uniform vec2 uRange;uniform float uTendon,uAmt,uFreq;\nvarying vec3 vObj;\n'+NOISE)
+      .replace('#include <color_fragment>',`#include <color_fragment>
+        float fF=fib(vObj);
+        float ax=clamp((dot(vObj,uAxis)-uRange.x)/(uRange.y-uRange.x),0.,1.);
+        float tend=uTendon*(1.-smoothstep(.0,.08,ax)+smoothstep(.92,1.,ax));
+        diffuseColor.rgb*=mix(1.,mix(.72,1.16,fF),uAmt);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.74,.64)*vColor.rgb,tend);`)
+      .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+        {float mHH=fib(vObj)*uAmt*.0009; vec2 mDH=vec2(dFdx(mHH),dFdy(mHH));
+         vec3 mSX=dFdx(-vViewPosition); vec3 mSY=dFdy(-vViewPosition); vec3 mR1=cross(mSY,normal); vec3 mR2=cross(normal,mSX);
+         float mDet=dot(mSX,mR1); vec3 mG=sign(mDet)*(mDH.x*mR1+mDH.y*mR2); normal=normalize(abs(mDet)*normal-mG);}`);
+  };
+  m.customProgramCacheKey=()=>'muscle';
+  return m;
+}
+// a mesh fő tengelye (a rostok iránya) főkomponens-elemzéssel
+function fiberFrame(mesh){
+  const a=mesh.geometry.attributes.position, arr=a.array;
+  const k=a.normalized?(arr instanceof Int16Array?1/32767:arr instanceof Uint16Array?1/65535:arr instanceof Int8Array?1/127:1/255):1;
+  const sc=new THREE.Vector3(); mesh.updateMatrixWorld(true); mesh.matrixWorld.decompose(new THREE.Vector3(),new THREE.Quaternion(),sc);
+  const s=sc.x*k; const n=a.count, step=Math.max(1,Math.floor(n/600));
+  let mx=0,my=0,mz=0,c=0; for(let i=0;i<n;i+=step){mx+=a.getX(i);my+=a.getY(i);mz+=a.getZ(i);c++;} mx/=c;my/=c;mz/=c;
+  let xx=0,xy=0,xz=0,yy=0,yz=0,zz=0;
+  for(let i=0;i<n;i+=step){const x=a.getX(i)-mx,y=a.getY(i)-my,z=a.getZ(i)-mz;xx+=x*x;xy+=x*y;xz+=x*z;yy+=y*y;yz+=y*z;zz+=z*z;}
+  let v=new THREE.Vector3(1,.7,.3);
+  for(let it=0;it<30;it++){v.set(xx*v.x+xy*v.y+xz*v.z,xy*v.x+yy*v.y+yz*v.z,xz*v.x+yz*v.y+zz*v.z).normalize();}
+  const U=new THREE.Vector3(Math.abs(v.x)<.9?1:0,Math.abs(v.x)<.9?0:1,0).cross(v).normalize(), V=new THREE.Vector3().crossVectors(v,U);
+  let lo=1e9,hi=-1e9,lo2=1e9,hi2=-1e9;
+  for(let i=0;i<n;i+=step){const p=new THREE.Vector3(a.getX(i),a.getY(i),a.getZ(i)).multiplyScalar(s);const t=p.dot(v),u=p.dot(U);lo=Math.min(lo,t);hi=Math.max(hi,t);lo2=Math.min(lo2,u);hi2=Math.max(hi2,u);}
+  const elong=(hi-lo)/Math.max(1e-6,hi2-lo2);
+  return {axis:v,U,V,scale:sc.x,range:new THREE.Vector2(lo,hi),tendon:elong>2.4?1:0};
+}
+
+/* ---------- Adatok összerendelése ---------- */
+const base=n=>n.replace(/\b(left|right) /,'').replace(/ of (left|right)\b/,'').replace(/ \(\d\)$/,'').replace(/ muscle$/,'').replace(/^set of /,'');
+const CONN=/tendon|ligament|membrane|retinaculum|fascia|tract|cartilage/;
+const byId={}; Object.keys(MUS).forEach(k=>{MUS[k].id=k;byId[k]=[];});
+const muscles=[], bones=[];
+const state={peel:0,ghost:true,skel:true,skelOp:1,explode:0,sel:null,selMesh:null,hover:null,hidden:new Set(),solo:null,
+  mode:'explore',q:null,score:0,tries:0,hist:[],locked:false,fb:null};
+
+function colorFor(id,name){
+  if(CONN.test(name)) return new THREE.Color(0xd8ccb6);
+  let h=0; for(const c of id)h=(h*31+c.charCodeAt(0))%997;
+  const c=new THREE.Color(); c.setHSL(0.002+(h%7)*0.003,0.72+(h%5)*0.03,0.22+(h%9)*0.01); return c;
+}
+
+/* ---------- Betöltés ---------- */
+const loader=new THREE.GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
+const prog={a:0,b:0};
+function upd(){const p=Math.round((prog.a*0.77+prog.b*0.23)*100);$('loadbar').style.width=p+'%';$('loadtxt').textContent=p+'%';}
+function load(url,k){return new Promise((res,rej)=>loader.load(url,res,e=>{if(e.total){prog[k]=e.loaded/e.total;upd();}},rej));}
+Promise.all([load('models/anatomy.glb','a'),load('models/skeleton.glb','b')]).then(([A,S])=>{
+  const boneMat=new THREE.MeshPhysicalMaterial({color:0xe8dcc2,roughness:.6,clearcoat:.1,metalness:0,envMapIntensity:.5});
+  // a tömörített (kvantált) pozíciókat lebegőpontosra alakítjuk, különben a kattintás-felismerés rossz helyen keres
+  const denorm=g=>{const a=g.attributes.position; if(!a.normalized)return; const arr=a.isInterleavedBufferAttribute?a.data.array:a.array,
+    k=arr instanceof Int16Array?1/32767:arr instanceof Uint16Array?1/65535:arr instanceof Int8Array?1/127:1/255;
+    const n=a.count, f=new Float32Array(n*3);
+    for(let i=0;i<n;i++){f[3*i]=Math.max(a.getX(i)*k,-1);f[3*i+1]=Math.max(a.getY(i)*k,-1);f[3*i+2]=Math.max(a.getZ(i)*k,-1);}
+    g.setAttribute('position',new THREE.BufferAttribute(f,3)); g.computeBoundingSphere(); g.computeBoundingBox();};
+  S.scene.traverse(o=>{if(o.isMesh){denorm(o.geometry);o.material=boneMat;bones.push(o);}});
+  A.scene.traverse(o=>{if(o.isMesh)denorm(o.geometry);});
+  root.add(S.scene); root.add(A.scene); root.updateMatrixWorld(true);
+  A.scene.traverse(o=>{
+    if(!o.isMesh)return;
+    let name=o.name.replace(/_/g,' '); if(LAYERS[name]===undefined)name=name.replace(/ \d+$/,'');
+    const b=base(name); const r=RULES.find(r=>r[0].test(b)); if(!r)return;
+    const id=r[1], conn=CONN.test(name)||!!MUS[id].conn;
+    const fr=fiberFrame(o); if(conn)fr.tendon=0;
+    o.material=muscleMaterial(colorFor(id,name),Object.assign(fr,{conn}));
+    const side=/\bleft\b/.test(name)?'bal':/\bright\b/.test(name)?'jobb':null;
+    let layer=LAYERS[name]; if(layer===undefined)layer=1; layer=Math.min(layer,3);
+    o.userData={id,name,part:r[2],side,layer,base:o.material.color.clone()};
+    muscles.push(o); byId[id].push(o);
+  });
+  const box=new THREE.Box3().setFromObject(A.scene), ctr=box.getCenter(new THREE.Vector3());
+  const inv=new THREE.Matrix4().copy(root.matrixWorld).invert();
+  muscles.forEach(m=>{
+    const c=new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3());
+    m.userData.center=c;
+    const d=new THREE.Vector3(c.x-ctr.x,0,c.z-ctr.z); if(d.lengthSq()<1e-6)d.set(0,0,1); d.normalize();
+    const p0=new THREE.Vector3().applyMatrix4(inv), p1=d.clone().applyMatrix4(inv);
+    m.userData.dir=p1.sub(p0).normalize(); m.userData.pos0=m.position.clone();
+  });
+  VIEWS.y=ctr.y; VIEWS.z=ctr.z; controls.target.set(0,ctr.y,0); camera.position.set(1.0,ctr.y+0.12,3.6); controls.update();
+  $('loading').hidden=true;
+  $('count').textContent=`${Object.values(byId).filter(a=>a.length).length} izom és csoport, ${muscles.length} darab`;
+  renderList(); applyAll(); select('bic');
+}).catch(err=>{$('loading').innerHTML='<div>A 3D modellt nem sikerült betölteni.</div><div style="font-size:12px">Frissítsd az oldalt. Ha újra előjön, a böngésződ valószínűleg nem támogatja a WebGL-t.</div>';console.error(err);});
+
+/* ---------- Láthatóság és kiemelés ---------- */
+function isVisible(m){
+  const u=m.userData;
+  if(state.solo) return u.id===state.solo;
+  if(state.hidden.has(u.id)) return false;
+  return u.layer>=state.peel;
+}
+const WHITE=new THREE.Color(1,1,1);
+function accent(){return new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()||'#0b7a83');}
+function applyAll(){
+  const acc=accent();
+  muscles.forEach(m=>{
+    const u=m.userData, vis=isVisible(m), mat=m.material;
+    const ghost=!vis&&state.ghost&&!state.solo&&!state.hidden.has(u.id)&&u.layer<state.peel;
+    m.visible=vis||ghost; u.pick=vis;
+    if(mat.transparent!==ghost){mat.transparent=ghost;mat.needsUpdate=true;}
+    mat.opacity=ghost?.06:1; mat.depthWrite=!ghost;
+    const sel=state.sel===u.id, hv=state.hover===u.id&&!sel;
+    mat.color.copy(u.base); if(sel)mat.color.lerp(acc,.7); if(hv)mat.color.lerp(WHITE,.22);
+    mat.emissive.copy(sel?acc:new THREE.Color(0)); mat.emissiveIntensity=sel?(state.selMesh===m?.32:.14):0;
+  });
+  bones.forEach(b=>{b.visible=state.skel;});
+  if(bones[0]){const bm=bones[0].material;const t=state.skelOp<1;if(bm.transparent!==t){bm.transparent=t;bm.needsUpdate=true;}bm.opacity=state.skelOp;bm.depthWrite=!t;}
+  const k=state.explode/100*90;
+  muscles.forEach(m=>{const u=m.userData;if(u.dir)m.position.copy(u.pos0).addScaledVector(u.dir,k*(1+(3-u.layer)*0.8));});
+  document.querySelectorAll('#peel button').forEach(b=>b.classList.toggle('on',+b.dataset.p===state.peel));
+  $('peeldesc').textContent=state.solo?'Csak a kiválasztott izom látszik. A „Mind mutatása” gombbal hozod vissza a többit.':PEEL_TXT[state.peel];
+  $('resetall').disabled=!state.hidden.size&&!state.solo;
+}
+function minLayer(id){return Math.min(...byId[id].map(m=>m.userData.layer));}
+
+/* ---------- Kamera ---------- */
+let camAnim=null; const VIEWS={y:.85,z:0};
+function goView(v,force){
+  const cur=camera.position.distanceTo(controls.target), d=force||(cur>1.4?cur:3.6);
+  const dir={front:[0,0,1],back:[0,0,-1],left:[1,0,0.08],right:[-1,0,0.08]}[v];
+  const to=new THREE.Vector3(dir[0],0.05,dir[2]).normalize().multiplyScalar(d).add(new THREE.Vector3(0,VIEWS.y,0));
+  camAnim={from:camera.position.clone(),to,t0:performance.now(),tFrom:controls.target.clone(),tTo:new THREE.Vector3(0,VIEWS.y,0)};
+}
+// melyik irányból látszik az izom: sugárral megnézzük, elöl/hátul/oldalt mi takarja
+const SIDES={front:[0,0,1],back:[0,0,-1],left:[1,0,0],right:[-1,0,0]};
+const sideCache={};
+function bestSide(id){
+  const key=id+':'+state.peel; if(sideCache[key])return sideCache[key];
+  const L=Math.min(state.peel,minLayer(id)), cand=muscles.filter(m=>m.userData.layer>=L&&!state.hidden.has(m.userData.id)).concat(bones), rc=new THREE.Raycaster();
+  let best='front',bs=-1;
+  for(const [name,d] of Object.entries(SIDES)){
+    let sc=0; const dv=new THREE.Vector3(...d);
+    byId[id].forEach(m=>{const c=m.userData.center;
+      for(const off of [[0,0],[0,.03],[0,-.03],[.015,0],[-.015,0]]){
+        const o=c.clone().add(new THREE.Vector3(off[0]*(d[2]?1:0),off[1],off[0]*(d[0]?1:0))).addScaledVector(dv,3);
+        rc.set(o,dv.clone().negate()); const h=rc.intersectObjects(cand,false)[0];
+        if(h&&h.object.userData.id===id)sc++;}});
+    if(name==='front'||name==='back')sc*=1.15;
+    if(sc>bs){bs=sc;best=name;}
+  }
+  return sideCache[key]=best;
+}
+function focusOn(id){
+  const ms=byId[id].filter(m=>m.visible); if(!ms.length)return;
+  const box=new THREE.Box3(); ms.forEach(m=>box.expandByObject(m));
+  const c=box.getCenter(new THREE.Vector3()), size=box.getSize(new THREE.Vector3()).length();
+  const sd=SIDES[bestSide(id)], out=new THREE.Vector3(sd[0]+c.x*.3*(sd[2]?1:0),0.1,sd[2]).normalize();
+  const dist=Math.max(0.9,Math.min(3.0,size*2.2+0.6));
+  camAnim={from:camera.position.clone(),to:c.clone().addScaledVector(out,dist),t0:performance.now(),tFrom:controls.target.clone(),tTo:c.clone()};
+}
+
+/* ---------- Jobb sáv: adatlap vagy kvíz ---------- */
+function select(id,mesh){state.sel=id; state.selMesh=mesh||null; applyAll(); renderSide(); markList();}
+function renderSide(){state.mode==='quiz'?renderQuiz():renderCard();}
+function infoHTML(d){
+  return `<div class="sect"><p class="lab">Mit csinál?</p><p>${d.fn}</p></div>
+   ${d.o?`<div class="sect"><p class="lab">Hol tapad?</p><dl class="oi"><dt>Eredés</dt><dd>${d.o}</dd><dt>Tapadás</dt><dd>${d.i}</dd></dl></div>`:''}
+   ${d.fact?`<div class="sect"><p class="lab">Jó tudni</p><p>${d.fact}</p></div>`:''}`;
+}
+function renderCard(){
+  const el=$('card'), d=MUS[state.sel];
+  if(!d){el.innerHTML='<h2>Válassz egy izmot</h2><p style="color:var(--muted)">Kattints a testen egy izomra, vagy válaszd ki a bal oldali listából.</p>';return;}
+  const u=state.selMesh&&state.selMesh.userData;
+  const layerTxt=['felszíni réteg','2. réteg','3. réteg','legmélyebb réteg'][minLayer(d.id)];
+  el.innerHTML=`<h2>${d.hu}</h2><div class="latin">${d.la}</div>
+   ${u?`<div class="part">Erre kattintottál: <b>${u.part||d.hu.toLowerCase()}</b>${u.side?`, ${u.side} oldal`:''}<span class="latin">${u.name}</span></div>`:''}
+   <div class="tags"><span class="tag">${REG[d.reg]}</span><span class="tag">${layerTxt}</span>${d.conn?'<span class="tag">kötőszövet</span>':''}</div>
+   <div class="acts"><button class="btn" id="a-focus">Ráközelítés</button><button class="btn" id="a-solo">${state.solo?'Mind mutatása':'Csak ezt mutasd'}</button><button class="btn" id="a-hide">Levétel</button></div>
+   ${infoHTML(d)}`;
+  $('a-focus').onclick=()=>focusOn(d.id);
+  $('a-solo').onclick=()=>{state.solo=state.solo?null:d.id;applyAll();renderCard();if(state.solo)focusOn(d.id);};
+  $('a-hide').onclick=()=>{state.hidden.add(d.id);state.solo=null;select(null);};
+}
+function renderQuiz(){
+  const el=$('card'), q=MUS[state.q]; if(!q)return;
+  const fb=state.fb;
+  el.innerHTML=`<div class="quiz">
+    <p class="ask">Keresd meg a testen, és kattints rá:</p>
+    <p class="target">${q.hu}</p>
+    <p class="where">${REG[q.reg]}</p>
+    ${fb?`<div class="fb ${fb.ok?'good':'bad'}"><strong>${fb.ok?'Helyes!':fb.skip?'Kihagytad.':'Nem talált.'}</strong>${fb.ok?'':fb.skip?`Kiemeltem, hol van a(z) ${q.hu.toLowerCase()}.`:`Erre kattintottál: ${MUS[fb.got].hu}. A helyeset kiemeltem.`}</div>`:''}
+    <div class="acts">${fb?'<button class="btn pri" id="q-next">Következő kérdés</button>':'<button class="btn" id="q-skip">Kihagyom</button>'}</div>
+    <div class="sect"><p class="score"><b>${state.score}</b> helyes ${state.tries} kérdésből</p>
+      <div class="track" aria-hidden="true">${state.hist.map(h=>`<i class="${h?'g':'b'}"></i>`).join('')}${'<i></i>'.repeat(Math.max(0,10-state.hist.length))}</div></div>
+    ${fb?infoHTML(q):''}
+    <div class="acts"><button class="btn" id="q-exit">Kilépés a kvízből</button></div></div>`;
+  if($('q-next'))$('q-next').onclick=nextQ;
+  if($('q-skip'))$('q-skip').onclick=()=>{if(state.locked)return;finish(false,null,true);};
+  $('q-exit').onclick=()=>setMode('explore');
+}
+
+/* ---------- Lista ---------- */
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+function renderList(){
+  const q=norm($('search').value.trim()); const wrap=$('list'); wrap.innerHTML='';
+  window.REGIONS.forEach(([rk,rn])=>{
+    const items=Object.values(MUS).filter(d=>d.reg===rk&&byId[d.id].length&&(!q||norm(d.hu+' '+d.la+' '+byId[d.id].map(m=>(m.userData.part||'')+' '+m.userData.name).join(' ')).includes(q)));
+    if(!items.length)return;
+    const sec=document.createElement('div'); sec.className='reg';
+    sec.innerHTML=`<h3><span>${rn}</span><span>${items.length}</span></h3>`;
+    const ul=document.createElement('ul'); ul.className='list';
+    items.forEach(d=>{
+      const li=document.createElement('li'),b=document.createElement('button'); b.dataset.id=d.id;
+      b.innerHTML=`<span>${d.hu}</span><span class="latin">${d.la}</span>`;
+      b.onclick=()=>{if(state.mode==='quiz')return; state.hidden.delete(d.id);
+        const L=minLayer(d.id); if(L<state.peel&&!state.solo)state.peel=L; select(d.id); focusOn(d.id);};
+      li.appendChild(b); ul.appendChild(li);
+    });
+    sec.appendChild(ul); wrap.appendChild(sec);
+  });
+  if(!wrap.children.length)wrap.innerHTML='<p style="color:var(--muted);margin:8px 0">Nincs ilyen nevű izom. Próbáld a latin nevével.</p>';
+  markList();
+}
+function markList(){document.querySelectorAll('#list button').forEach(b=>{b.classList.toggle('on',b.dataset.id===state.sel);b.classList.toggle('off',state.hidden.has(b.dataset.id));});}
+$('search').addEventListener('input',renderList);
+
+/* ---------- Vezérlők ---------- */
+document.querySelectorAll('#peel button').forEach(b=>b.onclick=()=>{state.peel=+b.dataset.p;state.solo=null;applyAll();if(state.mode==='explore')renderCard();});
+$('ghost').onchange=e=>{state.ghost=e.target.checked;applyAll();};
+$('skel').onchange=e=>{state.skel=e.target.checked;applyAll();};
+$('skelop').oninput=e=>{state.skelOp=+e.target.value/100;applyAll();};
+$('explode').oninput=e=>{state.explode=+e.target.value;applyAll();};
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>goView(b.dataset.v));
+$('resetall').onclick=()=>{state.hidden.clear();state.solo=null;applyAll();markList();if(state.mode==='explore')renderCard();};
+
+/* ---------- Kvíz ---------- */
+let order=[];
+const QUIZ=Object.values(MUS).filter(d=>d.full).map(d=>d.id);
+function nextQ(){
+  if(!order.length)order=QUIZ.slice().sort(()=>Math.random()-.5);
+  state.q=order.pop(); state.fb=null; state.locked=false; state.sel=null; state.selMesh=null;
+  state.peel=minLayer(state.q); state.hidden.clear(); state.solo=null; applyAll();
+  goView(bestSide(state.q),3.6); renderQuiz();
+}
+function finish(ok,got,skip){
+  state.locked=true; state.tries++; if(ok)state.score++; state.hist.push(ok); if(state.hist.length>10)state.hist.shift();
+  state.fb={ok,got,skip}; state.sel=state.q; state.selMesh=null; applyAll(); if(!ok)focusOn(state.q); renderQuiz();
+}
+function setMode(m){
+  state.mode=m;
+  $('mode-explore').classList.toggle('on',m==='explore'); $('mode-quiz').classList.toggle('on',m==='quiz');
+  document.querySelector('.left').style.opacity=m==='quiz'?.55:1;
+  if(m==='quiz'){state.score=0;state.tries=0;state.hist=[];order=[];nextQ();}
+  else{state.peel=0;state.fb=null;applyAll();select('bic');}
+}
+$('mode-explore').onclick=()=>{if(state.mode!=='explore')setMode('explore');};
+$('mode-quiz').onclick=()=>{if(state.mode!=='quiz')setMode('quiz');};
+
+/* ---------- Egér ---------- */
+const ray=new THREE.Raycaster(),ptr=new THREE.Vector2(),tip=$('tip');
+function pick(e){
+  const r=renderer.domElement.getBoundingClientRect();
+  ptr.set(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1);
+  ray.setFromCamera(ptr,camera);
+  const cand=muscles.filter(m=>m.userData.pick); if(state.skel&&state.skelOp>=.6)cand.push(...bones);
+  const hit=ray.intersectObjects(cand,false)[0];
+  return hit&&hit.object.userData.id?hit.object:null;
+}
+let down=null,lastMove=0;
+renderer.domElement.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY};$('hint').classList.add('gone');});
+renderer.domElement.addEventListener('pointermove',e=>{
+  if(e.buttons||e.pointerType!=='mouse')return;
+  const now=performance.now(); if(now-lastMove<40)return; lastMove=now;
+  const m=pick(e), id=m?m.userData.id:null;
+  if(id!==state.hover){state.hover=id;applyAll();}
+  renderer.domElement.style.cursor=id?'pointer':'grab';
+  if(m&&state.mode!=='quiz'){const r=stage.getBoundingClientRect();tip.hidden=false;
+    tip.textContent=MUS[id].hu+(m.userData.part?', '+m.userData.part:'');tip.style.left=(e.clientX-r.left)+'px';tip.style.top=(e.clientY-r.top)+'px';}
+  else tip.hidden=true;
+});
+renderer.domElement.addEventListener('pointerleave',()=>{tip.hidden=true;if(state.hover){state.hover=null;applyAll();}});
+renderer.domElement.addEventListener('pointerup',e=>{
+  if(!down||Math.hypot(e.clientX-down.x,e.clientY-down.y)>5)return;
+  const m=pick(e);
+  if(state.mode==='quiz'){if(m&&!state.locked)finish(m.userData.id===state.q,m.userData.id,false);return;}
+  if(m)select(m.userData.id,m);
+});
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&state.mode==='explore')select(null);});
+
+/* ---------- Render ---------- */
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+new ResizeObserver(resize).observe(stage); resize();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyAll);
+new MutationObserver(applyAll).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function loop(now){
+  if(camAnim){
+    const t=reduce?1:Math.min(1,(now-camAnim.t0)/750), e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+    camera.position.lerpVectors(camAnim.from,camAnim.to,e); controls.target.lerpVectors(camAnim.tFrom,camAnim.tTo,e);
+    if(t>=1)camAnim=null;
+  }
+  controls.update(); renderer.render(scene,camera); requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+})();
+</script>
+
+<script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
+</body>
+</html>
