@@ -219,15 +219,15 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 <script src="lib/RoomEnvironment.js"></script>
 <script src="lib/data.js"></script>
 <script src="lib/layers.js"></script>
+<script src="lib/atlas-layers.js"></script>
 <script>
 (function(){
 const $=id=>document.getElementById(id);
 const MUS=window.MUS, RULES=window.RULES, LAYERS=window.LAYERS;
 const REG=Object.fromEntries(window.REGIONS);
-const ATLAS_PEEL=['Az összes izom látszik, a felszíni réteggel együtt.','A felszíni izmok levéve, látszanak a mély izmok. Az atlasz-modell két izomréteget ismer, négy réteghez válts az MRI-modellre.','A felszíni izmok levéve, látszanak a mély izmok. Az atlasz-modell két izomréteget ismer, négy réteghez válts az MRI-modellre.','Csak a csontváz maradt.'];
 const PEEL_TXT=['Az összes izom látszik, a bőr alatti felszíni réteggel együtt.',
   'A felszíni izmok levéve. Előtűnnek az alattuk fekvők, például a felkarizom és a gázlóizom.',
-  'Két réteg levéve. Látszanak a mély izmok, például a lapocka alatti izom, a kis farizom és a rekeszizom.',
+  'Két réteg levéve. Látszanak a mély izmok, például a lapocka alatti izom és a kis farizom.',
   'Csak a legmélyebb izmok maradtak, közvetlenül a csontokon.'];
 
 /* ---------- Jelenet ---------- */
@@ -418,7 +418,8 @@ function buildAtlas([G]){
     const r=RULES.find(r=>r[0].test(base(name))); if(!r){o.visible=false;return;}
     const id=r[1], conn=CONN.test(name)||!!MUS[id].conn;
     const fr=fiberFrame(o);
-    addMuscle(b,o,name,id,r[2],ex.layer==='superficial muscles'?0:2,conn,atlasMaterial(Object.assign(fr,{conn,sheath:id==='extobl',midClip:id==='intobl'})),new THREE.Color(1,1,1));
+    const AL=window.ATLAS_LAYERS||{}; const lay=AL[name]!==undefined?AL[name]:(ex.layer==='superficial muscles'?0:2);
+    addMuscle(b,o,name,id,r[2],lay,conn,atlasMaterial(Object.assign(fr,{conn,sheath:id==='extobl',midClip:id==='intobl'})),new THREE.Color(1,1,1));
     o.userData.atlas=true; o.userData.uscale=fr.scale; if(id==='extobl')o.userData.sheath=true; if(id==='intobl')o.userData.midClip=true;
   });
   return finishBody(b,G.scene);
@@ -479,18 +480,19 @@ function applyAll(){
     const sel=state.sel===u.id, hv=state.hover===u.id&&!sel;
     mat.color.copy(u.base); if(sel)mat.color.lerp(acc,u.atlas?.85:.7); if(hv)mat.color.lerp(WHITE,.22);
     mat.emissive.copy(sel?acc:new THREE.Color(0)); mat.emissiveIntensity=sel?(u.atlas?(state.selMesh===m?.55:.4):(state.selMesh===m?.32:.14)):0;
+    if(hv&&u.atlas){mat.emissive.set(0xfff0e6); mat.emissiveIntensity=.14;}
   });
   bones.forEach(b=>{b.visible=state.skel;});
   if(bones[0]){const bm=bones[0].material;const t=state.skelOp<1;if(bm.transparent!==t){bm.transparent=t;bm.needsUpdate=true;}bm.opacity=state.skelOp;bm.depthWrite=!t;}
   const k=state.explode/100*.09;
   muscles.forEach(m=>{const u=m.userData;if(u.dir)m.position.copy(u.pos0).addScaledVector(u.dir,k*u.unit*(1+(3-u.layer)*0.8));});
   document.querySelectorAll('#peel button').forEach(b=>b.classList.toggle('on',+b.dataset.p===state.peel));
-  $('peeldesc').textContent=state.solo?'Csak a kiválasztott izom látszik. A „Mind mutatása” gombbal hozod vissza a többit.':(activeKind==='atlas'?ATLAS_PEEL[state.peel]:PEEL_TXT[state.peel]);
+  $('peeldesc').textContent=state.solo?'Csak a kiválasztott izom látszik. A „Mind mutatása” gombbal hozod vissza a többit.':PEEL_TXT[state.peel];
   $('resetall').disabled=!state.hidden.size&&!state.solo;
 }
 function minLayer(id){return Math.min(...byId[id].map(m=>m.userData.layer));}
 const LOOK_TXT={atlas:'Tankönyvi 3D atlasz: narancsvörös, fényes izmok világos rostcsíkokkal, fehér inakkal. Kitisztított modell, karok kissé eltárva.',
-  real:'Az eredeti MRI-alapú modell valódi izomszínekkel. Itt négy rétegben bontható a test.'};
+  real:'Az eredeti MRI-alapú modell valódi izomszínekkel, minden izom kicsit más árnyalatú.'};
 function setLook(l){
   const at=l==='atlas';
   renderer.toneMappingExposure=at?1.05:1.0; key.intensity=at?2.1:1.7; hemi.intensity=at?.5:.25; rim.intensity=at?1.0:1.1;
