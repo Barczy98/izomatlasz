@@ -184,8 +184,8 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     <section>
       <p class="lab">Megjelenés</p>
       <div class="seg look" id="look" role="group" aria-label="Megjelenés">
-        <button data-look="real" class="on">Valósághű</button>
-        <button data-look="illu">Illusztráció</button>
+        <button data-look="atlas" class="on">Atlasz</button>
+        <button data-look="real">MRI-modell</button>
       </div>
       <p class="peeldesc" id="lookdesc" style="min-height:0"></p>
     </section>
@@ -205,7 +205,8 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   <aside class="right">
     <div class="card" id="card"></div>
     <div class="note">
-      <p>A 3D modell valódi MRI-felvételekből készült (BodyParts3D, © The Database Center for Life Science, <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en" target="_blank" rel="noopener">CC BY-SA 2.1 JP</a>), kiegészítve a Z-Anatomy modelljeivel (Gauthier Kervyn, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>). Feldolgozás: <a href="https://github.com/JohanBellander/BodyExplorer" target="_blank" rel="noopener">BodyExplorer</a> (MIT).</p>
+      <p>Atlasz-nézet: <a href="https://github.com/Charleeh/ecorche" target="_blank" rel="noopener">Écorché</a> modell, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>. Mindkét modell alapja: BodyParts3D és Z-Anatomy.</p>
+      <p>MRI-modell: valódi MRI-felvételekből (BodyParts3D, © The Database Center for Life Science, <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en" target="_blank" rel="noopener">CC BY-SA 2.1 JP</a>), kiegészítve a Z-Anatomy modelljeivel (Gauthier Kervyn, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>). Feldolgozás: <a href="https://github.com/JohanBellander/BodyExplorer" target="_blank" rel="noopener">BodyExplorer</a> (MIT).</p>
       <p>A rétegeket a gép számolta ki a modell alapján, ezért egy-egy izomnál eltérhet a tankönyvi besorolástól. A magyar szövegeket érdemes biológiatanárral átnézetni.</p>
     </div>
   </aside>
@@ -223,6 +224,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 const $=id=>document.getElementById(id);
 const MUS=window.MUS, RULES=window.RULES, LAYERS=window.LAYERS;
 const REG=Object.fromEntries(window.REGIONS);
+const ATLAS_PEEL=['Az összes izom látszik, a felszíni réteggel együtt.','A felszíni izmok levéve, látszanak a mély izmok. Az atlasz-modell két izomréteget ismer, négy réteghez válts az MRI-modellre.','A felszíni izmok levéve, látszanak a mély izmok. Az atlasz-modell két izomréteget ismer, négy réteghez válts az MRI-modellre.','Csak a csontváz maradt.'];
 const PEEL_TXT=['Az összes izom látszik, a bőr alatti felszíni réteggel együtt.',
   'A felszíni izmok levéve. Előtűnnek az alattuk fekvők, például a felkarizom és a gázlóizom.',
   'Két réteg levéve. Látszanak a mély izmok, például a lapocka alatti izom, a kis farizom és a rekeszizom.',
@@ -327,49 +329,135 @@ function colorFor(id,name){
   const c=new THREE.Color(); c.setHSL(0.002+(h%7)*0.003,0.72+(h%5)*0.03,0.22+(h%9)*0.01); return c;
 }
 
-/* ---------- Betöltés ---------- */
+/* ---------- Betöltés ----------
+   Két testmodell van, mindig csak a kiválasztott töltődik be:
+   - „atlas”: a Charleeh/ecorche kitisztított modellje (CC BY-SA 4.0), tankönyvi atlasz-színekkel
+   - „real”: a BodyParts3D MRI-modell, előre számolt rétegekkel és árnyékolással
+   A modellek bináris GLB fájlok; .wasm kiterjesztéssel vannak feltöltve, mert az artifact tárhely csak ezt a bináris típust szolgálja ki. */
 const loader=new THREE.GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
-const prog={a:0,b:0};
-function upd(){const p=Math.round((prog.a*0.77+prog.b*0.23)*100);$('loadbar').style.width=p+'%';$('loadtxt').textContent=p+'%';}
-function load(url,k){return new Promise((res,rej)=>loader.load(url,res,e=>{if(e.total){prog[k]=e.loaded/e.total;upd();}},rej));}
-Promise.all([load('models/anatomy.glb','a'),load('models/skeleton.glb','b')]).then(([A,S])=>{
+const BODY_FILES={atlas:[['models/ecorche.glb',1]],real:[['models/anatomy.glb',.77],['models/skeleton.glb',.23]]};
+const BODIES={};
+function loadFiles(kind){
+  const files=BODY_FILES[kind], prog=files.map(()=>0);
+  const upd=()=>{const p=Math.round(files.reduce((s,f,i)=>s+prog[i]*f[1],0)*100);$('loadbar').style.width=p+'%';$('loadtxt').textContent=p+'%';};
+  return Promise.all(files.map((f,i)=>new Promise((res,rej)=>loader.load(f[0],res,e=>{if(e.total){prog[i]=e.loaded/e.total;upd();}},rej))));
+}
+// a tömörített (kvantált) pozíciókat lebegőpontosra alakítjuk, különben a kattintás-felismerés rossz helyen keres
+const denorm=g=>{const a=g.attributes.position; if(!a.normalized)return; const arr=a.isInterleavedBufferAttribute?a.data.array:a.array,
+  k=arr instanceof Int16Array?1/32767:arr instanceof Uint16Array?1/65535:arr instanceof Int8Array?1/127:1/255;
+  const n=a.count, f=new Float32Array(n*3);
+  for(let i=0;i<n;i++){f[3*i]=Math.max(a.getX(i)*k,-1);f[3*i+1]=Math.max(a.getY(i)*k,-1);f[3*i+2]=Math.max(a.getZ(i)*k,-1);}
+  g.setAttribute('position',new THREE.BufferAttribute(f,3)); g.computeBoundingSphere(); g.computeBoundingBox();};
+function newBody(kind,group){const b={kind,group,muscles:[],bones:[],byId:{}};Object.keys(MUS).forEach(k=>b.byId[k]=[]);scene.add(group);return b;}
+function addMuscle(b,o,name,id,part,layer,conn,material,baseCol){
+  o.material=material;
+  const side=/\bleft\b/i.test(name)?'bal':/\bright\b/i.test(name)?'jobb':null;
+  o.userData={id,name,part,side,layer,conn,real:baseCol.clone(),base:baseCol.clone()};
+  o.material.polygonOffset=true; o.material.polygonOffsetFactor=layer*1.5; o.material.polygonOffsetUnits=layer*6+(conn?3:0);
+  b.muscles.push(o); b.byId[id].push(o);
+}
+function buildReal([A,S]){
+  const b=newBody('real',root);
   const boneMat=new THREE.MeshPhysicalMaterial({color:0xe8dcc2,roughness:.6,clearcoat:.1,metalness:0,envMapIntensity:.5});
-  // a tömörített (kvantált) pozíciókat lebegőpontosra alakítjuk, különben a kattintás-felismerés rossz helyen keres
-  const denorm=g=>{const a=g.attributes.position; if(!a.normalized)return; const arr=a.isInterleavedBufferAttribute?a.data.array:a.array,
-    k=arr instanceof Int16Array?1/32767:arr instanceof Uint16Array?1/65535:arr instanceof Int8Array?1/127:1/255;
-    const n=a.count, f=new Float32Array(n*3);
-    for(let i=0;i<n;i++){f[3*i]=Math.max(a.getX(i)*k,-1);f[3*i+1]=Math.max(a.getY(i)*k,-1);f[3*i+2]=Math.max(a.getZ(i)*k,-1);}
-    g.setAttribute('position',new THREE.BufferAttribute(f,3)); g.computeBoundingSphere(); g.computeBoundingBox();};
-  S.scene.traverse(o=>{if(o.isMesh){denorm(o.geometry);o.material=boneMat;bones.push(o);}});
+  S.scene.traverse(o=>{if(o.isMesh){denorm(o.geometry);o.material=boneMat;b.bones.push(o);}});
   A.scene.traverse(o=>{if(o.isMesh)denorm(o.geometry);});
   root.add(S.scene); root.add(A.scene); root.updateMatrixWorld(true);
   A.scene.traverse(o=>{
     if(!o.isMesh)return;
     let name=o.name.replace(/_/g,' '); if(LAYERS[name]===undefined)name=name.replace(/ \d+$/,'');
-    const b=base(name); const r=RULES.find(r=>r[0].test(b)); if(!r)return;
+    const r=RULES.find(r=>r[0].test(base(name))); if(!r)return;
     const id=r[1], conn=CONN.test(name)||!!MUS[id].conn;
     const fr=fiberFrame(o); if(conn)fr.tendon=0;
-    o.material=muscleMaterial(colorFor(id,name),Object.assign(fr,{conn}));
-    const side=/\bleft\b/.test(name)?'bal':/\bright\b/.test(name)?'jobb':null;
     let layer=LAYERS[name]; if(layer===undefined)layer=1; layer=Math.min(layer,3);
-    o.userData={id,name,part:r[2],side,layer,conn,real:o.material.color.clone(),illu:illuColorFor(id,name,conn)}; o.userData.base=o.userData.real;
-    o.material.polygonOffset=true; o.material.polygonOffsetFactor=layer*1.5; o.material.polygonOffsetUnits=layer*6+(conn?3:0);
-    muscles.push(o); byId[id].push(o);
+    const col=colorFor(id,name);
+    addMuscle(b,o,name,id,r[2],layer,conn,muscleMaterial(col,Object.assign(fr,{conn})),col);
   });
-  const box=new THREE.Box3().setFromObject(A.scene), ctr=box.getCenter(new THREE.Vector3());
-  const inv=new THREE.Matrix4().copy(root.matrixWorld).invert();
-  muscles.forEach(m=>{
-    const c=new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3());
-    m.userData.center=c;
+  return finishBody(b,A.scene);
+}
+/* Atlasz-anyag: a modell csúcsszíneiből (vörös izom / halvány ín + beégetett árnyékolás) narancsvörös,
+   fényes, világos rostcsíkos felület lesz, mint a tankönyvi 3D illusztrációkon. */
+const ATLAS={mus:new THREE.Color('#c23c24').convertSRGBToLinear(),hi:new THREE.Color('#f29a64').convertSRGBToLinear(),ten:new THREE.Color('#f1ebdf').convertSRGBToLinear()};
+function atlasMaterial(o){
+  const m=new THREE.MeshPhysicalMaterial({color:0xffffff,vertexColors:true,roughness:o.conn?.32:.4,clearcoat:o.conn?.8:.6,clearcoatRoughness:.24,metalness:0,envMapIntensity:.8});
+  m.userData.u={uAxis:{value:o.axis},uU:{value:o.U},uV:{value:o.V},uScale:{value:o.scale},uFreq:{value:230},uConn:{value:o.conn?1:0},
+    uMus:{value:ATLAS.mus},uHi:{value:ATLAS.hi},uTen:{value:ATLAS.ten},uSheath:{value:o.sheath?1:0},uMidClip:{value:o.midClip?1:0}};
+  m.onBeforeCompile=sh=>{
+    Object.assign(sh.uniforms,m.userData.u);
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform float uScale;\nvarying vec3 vObj;')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nvObj=position*uScale;');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uAxis,uU,uV,uMus,uHi,uTen;uniform float uFreq,uConn,uSheath,uMidClip;\nvarying vec3 vObj;\n'+NOISE)
+      .replace('#include <color_fragment>',`
+        vec3 vc=vColor.rgb; float mx=max(vc.r,max(vc.g,vc.b)), mn=min(vc.r,min(vc.g,vc.b));
+        float ten=max(uConn,smoothstep(.3,.55,mn/max(mx,1e-4)));
+        float fF=fib(vObj);
+        if(uSheath>.5&&ten>.45)discard;
+        if(uMidClip>.5&&abs(vObj.x)<.08&&vObj.z>.05)discard;
+        float fPh=dot(vObj,uU)*uFreq*.35+fF*2.5;
+        float fFade=1.-smoothstep(.15,.6,fwidth(fPh));
+        float fSt=abs(sin(fPh*3.14159));
+        vec3 mus=uMus*mix(.84,1.1,fF);
+        mus=mix(mus,uHi,smoothstep(.75,1.,fSt)*.28*fFade*(1.-ten));
+        vec3 aoM=vec3(clamp(mx/.30,.18,1.15)), aoT=vec3(clamp(mx/.62,.3,1.1));
+        diffuseColor.rgb*=mix(mus*aoM,uTen*aoT,ten);`)
+      .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+        {float mHH=fib(vObj)*.0012; vec2 mDH=vec2(dFdx(mHH),dFdy(mHH));
+         vec3 mSX=dFdx(-vViewPosition); vec3 mSY=dFdy(-vViewPosition); vec3 mR1=cross(mSY,normal); vec3 mR2=cross(normal,mSX);
+         float mDet=dot(mSX,mR1); vec3 mG=sign(mDet)*(mDH.x*mR1+mDH.y*mR2); normal=normalize(abs(mDet)*normal-mG);}`);
+  };
+  m.customProgramCacheKey=()=>'atlas';
+  return m;
+}
+function buildAtlas([G]){
+  const g=new THREE.Group(); const b=newBody('atlas',g);
+  const boneMat=new THREE.MeshPhysicalMaterial({color:0xffffff,vertexColors:true,roughness:.45,clearcoat:.4,clearcoatRoughness:.3,metalness:0,envMapIntensity:.6});
+  g.add(G.scene); g.updateMatrixWorld(true);
+  G.scene.traverse(o=>{
+    if(!o.isMesh)return; const ex=o.userData||{}; denorm(o.geometry);
+    if(ex.layer==='skeleton'){o.material=boneMat;b.bones.push(o);return;}
+    const name=(ex.name||o.name.replace(/_/g,' ')).toLowerCase();
+    const r=RULES.find(r=>r[0].test(base(name))); if(!r){o.visible=false;return;}
+    const id=r[1], conn=CONN.test(name)||!!MUS[id].conn;
+    const fr=fiberFrame(o);
+    addMuscle(b,o,name,id,r[2],ex.layer==='superficial muscles'?0:2,conn,atlasMaterial(Object.assign(fr,{conn,sheath:id==='extobl',midClip:id==='intobl'})),new THREE.Color(1,1,1));
+    o.userData.atlas=true; o.userData.uscale=fr.scale; if(id==='extobl')o.userData.sheath=true; if(id==='intobl')o.userData.midClip=true;
+  });
+  return finishBody(b,G.scene);
+}
+function finishBody(b,src){
+  const box=new THREE.Box3().setFromObject(src), ctr=box.getCenter(new THREE.Vector3());
+  b.ctr=ctr;
+  b.muscles.forEach(m=>{
+    const c=new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()); m.userData.center=c;
     const d=new THREE.Vector3(c.x-ctr.x,0,c.z-ctr.z); if(d.lengthSq()<1e-6)d.set(0,0,1); d.normalize();
+    const inv=new THREE.Matrix4().copy(m.parent.matrixWorld).invert();
     const p0=new THREE.Vector3().applyMatrix4(inv), p1=d.clone().applyMatrix4(inv);
-    m.userData.dir=p1.sub(p0).normalize(); m.userData.pos0=m.position.clone();
+    m.userData.dir=p1.clone().sub(p0).normalize(); m.userData.unit=p1.sub(p0).length(); m.userData.pos0=m.position.clone();
   });
-  VIEWS.y=ctr.y; VIEWS.z=ctr.z; controls.target.set(0,ctr.y,0); camera.position.set(1.0,ctr.y+0.12,3.6); controls.update();
-  $('loading').hidden=true;
-  $('count').textContent=`${Object.values(byId).filter(a=>a.length).length} izom és csoport, ${muscles.length} darab`;
-  renderList(); setLook('real'); select('bic');
-}).catch(err=>{$('loading').innerHTML='<div>A 3D modellt nem sikerült betölteni.</div><div style="font-size:12px">Frissítsd az oldalt. Ha újra előjön, a böngésződ valószínűleg nem támogatja a WebGL-t.</div>';console.error(err);});
+  b.count=`${Object.values(b.byId).filter(a=>a.length).length} izom és csoport, ${b.muscles.length} darab`;
+  return b;
+}
+const BUILD={atlas:buildAtlas,real:buildReal};
+let activeKind=null, loadingKind=null;
+function useBody(kind){
+  if(activeKind===kind||loadingKind)return;
+  const go=b=>{
+    Object.values(BODIES).forEach(x=>x.group.visible=x===b);
+    muscles.length=0; muscles.push(...b.muscles); bones.length=0; bones.push(...b.bones);
+    Object.keys(byId).forEach(k=>byId[k]=b.byId[k]);
+    Object.keys(sideCache).forEach(k=>delete sideCache[k]);
+    activeKind=kind; state.look=kind; state.hover=null;
+    VIEWS.y=b.ctr.y; VIEWS.z=b.ctr.z;
+    if(!state.camInit){state.camInit=1;controls.target.set(0,b.ctr.y,0);camera.position.set(1.0,b.ctr.y+0.12,3.6);controls.update();}
+    $('count').textContent=b.count;
+    setLook(kind); renderList();
+    if(state.mode==='quiz')nextQ(); else select(state.sel&&byId[state.sel].length?state.sel:'bic');
+  };
+  document.querySelectorAll('#look button').forEach(x=>x.classList.toggle('on',x.dataset.look===kind));
+  if(BODIES[kind])return go(BODIES[kind]);
+  loadingKind=kind; $('loading').hidden=false; $('loadbar').style.width='0%'; $('loadtxt').textContent='0%';
+  loadFiles(kind).then(r=>{BODIES[kind]=BUILD[kind](r); loadingKind=null; $('loading').hidden=true; go(BODIES[kind]);})
+   .catch(err=>{loadingKind=null;$('loading').innerHTML='<div>A 3D modellt nem sikerült betölteni.</div><div style="font-size:12px">Frissítsd az oldalt. Ha újra előjön, a böngésződ valószínűleg nem támogatja a WebGL-t.</div>';console.error(err);});
+}
 
 /* ---------- Láthatóság és kiemelés ---------- */
 function isVisible(m){
@@ -389,31 +477,28 @@ function applyAll(){
     if(mat.transparent!==ghost){mat.transparent=ghost;mat.needsUpdate=true;}
     mat.opacity=ghost?.06:1; mat.depthWrite=!ghost;
     const sel=state.sel===u.id, hv=state.hover===u.id&&!sel;
-    mat.color.copy(u.base); if(sel)mat.color.lerp(acc,.7); if(hv)mat.color.lerp(WHITE,.22);
-    mat.emissive.copy(sel?acc:new THREE.Color(0)); mat.emissiveIntensity=sel?(state.selMesh===m?.32:.14):0;
+    mat.color.copy(u.base); if(sel)mat.color.lerp(acc,u.atlas?.85:.7); if(hv)mat.color.lerp(WHITE,.22);
+    mat.emissive.copy(sel?acc:new THREE.Color(0)); mat.emissiveIntensity=sel?(u.atlas?(state.selMesh===m?.55:.4):(state.selMesh===m?.32:.14)):0;
   });
   bones.forEach(b=>{b.visible=state.skel;});
   if(bones[0]){const bm=bones[0].material;const t=state.skelOp<1;if(bm.transparent!==t){bm.transparent=t;bm.needsUpdate=true;}bm.opacity=state.skelOp;bm.depthWrite=!t;}
-  const k=state.explode/100*90;
-  muscles.forEach(m=>{const u=m.userData;if(u.dir)m.position.copy(u.pos0).addScaledVector(u.dir,k*(1+(3-u.layer)*0.8));});
+  const k=state.explode/100*.09;
+  muscles.forEach(m=>{const u=m.userData;if(u.dir)m.position.copy(u.pos0).addScaledVector(u.dir,k*u.unit*(1+(3-u.layer)*0.8));});
   document.querySelectorAll('#peel button').forEach(b=>b.classList.toggle('on',+b.dataset.p===state.peel));
-  $('peeldesc').textContent=state.solo?'Csak a kiválasztott izom látszik. A „Mind mutatása” gombbal hozod vissza a többit.':PEEL_TXT[state.peel];
+  $('peeldesc').textContent=state.solo?'Csak a kiválasztott izom látszik. A „Mind mutatása” gombbal hozod vissza a többit.':(activeKind==='atlas'?ATLAS_PEEL[state.peel]:PEEL_TXT[state.peel]);
   $('resetall').disabled=!state.hidden.size&&!state.solo;
 }
 function minLayer(id){return Math.min(...byId[id].map(m=>m.userData.layer));}
-const LOOK_TXT={real:'Valódi izomszínek, minden izom kicsit más árnyalatú, hogy jól elkülönüljenek.',
-  illu:'Tankönyvi illusztráció: egységes narancsvörös izmok, erős rostok, fényes fehér inak és pólyák.'};
+const LOOK_TXT={atlas:'Tankönyvi 3D atlasz: narancsvörös, fényes izmok világos rostcsíkokkal, fehér inakkal. Kitisztított modell, karok kissé eltárva.',
+  real:'Az eredeti MRI-alapú modell valódi izomszínekkel. Itt négy rétegben bontható a test.'};
 function setLook(l){
-  state.look=l; const il=l==='illu'; ILLU.value=il?1:0;
-  muscles.forEach(m=>{const u=m.userData,mat=m.material; u.base=il?u.illu:u.real;
-    mat.clearcoat=il?1:(u.conn?.15:.35); mat.clearcoatRoughness=il?.16:.38; mat.roughness=il?(u.conn?.25:.34):(u.conn?.5:.42);});
-  if(bones[0]){const bm=bones[0].material; bm.color.set(il?0xf4f1ea:0xe8dcc2); bm.clearcoat=il?1:.1; bm.roughness=il?.25:.6;}
-  renderer.toneMappingExposure=il?1.0:1.0; key.intensity=il?2.3:1.7; hemi.intensity=il?.38:.25; rim.intensity=il?1.3:1.1; key.position.set(il?1.2:1.6,3.2,il?3:2.4);
-  document.querySelectorAll('#look button').forEach(b=>b.classList.toggle('on',b.dataset.look===l));
+  const at=l==='atlas';
+  renderer.toneMappingExposure=at?1.05:1.0; key.intensity=at?2.1:1.7; hemi.intensity=at?.5:.25; rim.intensity=at?1.0:1.1;
+  key.position.set(at?1.2:1.6,3.2,at?3:2.4);
   $('lookdesc').textContent=LOOK_TXT[l];
   applyAll();
 }
-document.querySelectorAll('#look button').forEach(b=>b.onclick=()=>setLook(b.dataset.look));
+document.querySelectorAll('#look button').forEach(b=>b.onclick=()=>useBody(b.dataset.look));
 
 /* ---------- Kamera ---------- */
 let camAnim=null; const VIEWS={y:.85,z:0};
@@ -555,7 +640,14 @@ function pick(e){
   ptr.set(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1);
   ray.setFromCamera(ptr,camera);
   const cand=muscles.filter(m=>m.userData.pick); if(state.skel&&state.skelOp>=.6)cand.push(...bones);
-  const hit=ray.intersectObjects(cand,false)[0];
+  // az átlátszóvá tett ínhüvelyen (külső ferde hasizom fehér része) átnézünk, ahogy a képen is
+  const hit=ray.intersectObjects(cand,false).find(h=>{
+    if(h.object.userData.midClip){const lp=h.object.worldToLocal(h.point.clone()).multiplyScalar(h.object.userData.uscale);if(Math.abs(lp.x)<.08&&lp.z>.05)return false;}
+    if(!h.object.userData.sheath||!h.face)return true;
+    const c=h.object.geometry.attributes.color; if(!c)return true;
+    const i=h.face.a, r=c.getX(i), g=c.getY(i), bl=c.getZ(i), mx=Math.max(r,g,bl), mn=Math.min(r,g,bl);
+    return !(mx>0&&mn/mx>.45);
+  });
   return hit&&hit.object.userData.id?hit.object:null;
 }
 let down=null,lastMove=0;
@@ -580,51 +672,7 @@ renderer.domElement.addEventListener('pointerup',e=>{
 window.addEventListener('keydown',e=>{if(e.key==='Escape'&&state.mode==='explore')select(null);});
 
 /* ---------- Render ---------- */
-/* ---------- Illusztrált mód: kontúrvonalak utómunkával ----------
-   1) a jelenet egy képbe renderelődik, 2) egy „izomtérkép”, ahol minden darab saját színt kap,
-   3) ahol a térképen két szomszédos képpont más izomhoz tartozik, oda sötét vonal kerül, a színek pedig telítettebbek lesznek. */
-const RT_OPT={minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat};
-const colRT=(THREE.WebGLMultisampleRenderTarget&&renderer.capabilities.isWebGL2)?new THREE.WebGLMultisampleRenderTarget(1,1,RT_OPT):new THREE.WebGLRenderTarget(1,1,RT_OPT);
-colRT.texture.encoding=THREE.sRGBEncoding;
-const idRT=new THREE.WebGLRenderTarget(1,1,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,format:THREE.RGBAFormat});
-const postMat=new THREE.ShaderMaterial({
-  uniforms:{tCol:{value:colRT.texture},tId:{value:idRT.texture},px:{value:new THREE.Vector2()},uW:{value:1.3}},
-  vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
-  fragmentShader:`varying vec2 vUv;uniform sampler2D tCol,tId;uniform vec2 px;uniform float uW;
-    float df(vec2 o,vec3 c0){vec3 c=texture2D(tId,vUv+o*px*uW).rgb;return step(.002,distance(c,c0));}
-    void main(){
-      vec4 col=texture2D(tCol,vUv); vec3 i0=texture2D(tId,vUv).rgb;
-      float e=df(vec2(1,0),i0)+df(vec2(-1,0),i0)+df(vec2(0,1),i0)+df(vec2(0,-1),i0)
-             +.7*(df(vec2(1,1),i0)+df(vec2(-1,1),i0)+df(vec2(1,-1),i0)+df(vec2(-1,-1),i0));
-      e=clamp(e/2.2,0.,1.);
-      float a=col.a; vec3 c=a>.001?col.rgb/a:vec3(0.);
-      float l=dot(c,vec3(.299,.587,.114)); c=mix(vec3(l),c,1.32); c=clamp((c-.5)*1.18+.5,0.,1.);
-      vec3 ink=vec3(.24,.07,.04);
-      float outA=max(a,e*.95);
-      vec3 outC=mix(c,ink,e*.82);
-      outC=a>.001?outC:ink;
-      gl_FragColor=vec4(outC*outA,outA);
-    }`,
-  depthTest:false,depthWrite:false,transparent:true,premultipliedAlpha:true,blending:THREE.CustomBlending,
-  blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor
-});
-const postScene=new THREE.Scene(), postCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
-postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),postMat));
-const idMats=new Map(); let idSwap=[];
-function idMatFor(o,i){let m=idMats.get(o);if(!m){m=new THREE.MeshBasicMaterial({color:new THREE.Color(((i*37)%251+3)/255,(((i*91)>>3)%251+3)/255,((i*13)%241+9)/255)});
-  if(o.material.polygonOffset){m.polygonOffset=true;m.polygonOffsetFactor=o.material.polygonOffsetFactor;m.polygonOffsetUnits=o.material.polygonOffsetUnits;}m.toneMapped=false;idMats.set(o,m);}return m;}
-function renderIllu(){
-  renderer.setRenderTarget(colRT); renderer.setClearColor(0x000000,0); renderer.clear(); renderer.render(scene,camera);
-  const all=muscles.concat(bones); idSwap.length=0;
-  all.forEach((o,i)=>{const ghost=o.material.transparent&&o.material.opacity<.5; idSwap.push([o,o.material,o.visible]); if(ghost)o.visible=false; o.material=idMatFor(o,i+1);});
-  const env=scene.environment; scene.environment=null; const tm=renderer.toneMapping; renderer.toneMapping=THREE.NoToneMapping;
-  renderer.setRenderTarget(idRT); renderer.setClearColor(0x000000,1); renderer.clear(); renderer.render(scene,camera);
-  idSwap.forEach(([o,m,v])=>{o.material=m;o.visible=v;}); scene.environment=env; renderer.toneMapping=tm;
-  renderer.setRenderTarget(null); renderer.setClearColor(0x000000,0); renderer.clear(); renderer.render(postScene,postCam);
-}
-function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
-  const pr=renderer.getPixelRatio(),W=Math.max(1,Math.floor(w*pr)),H=Math.max(1,Math.floor(h*pr));
-  colRT.setSize(W,H); idRT.setSize(W,H); postMat.uniforms.px.value.set(1/W,1/H); postMat.uniforms.uW.value=Math.max(1,pr*.85);}
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
 new ResizeObserver(resize).observe(stage); resize();
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyAll);
 new MutationObserver(applyAll).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
@@ -635,9 +683,10 @@ function loop(now){
     camera.position.lerpVectors(camAnim.from,camAnim.to,e); controls.target.lerpVectors(camAnim.tFrom,camAnim.tTo,e);
     if(t>=1)camAnim=null;
   }
-  controls.update(); if(state.look==='illu'&&muscles.length)renderIllu(); else {renderer.setRenderTarget(null);renderer.render(scene,camera);} requestAnimationFrame(loop);
+  controls.update(); renderer.render(scene,camera); requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+useBody('atlas');
 })();
 </script>
 

@@ -8,7 +8,7 @@ A böngésző címsorában megjelenő „Telepítés” gombbal (Chrome, Edge) s
 
 ## Funkciók
 
-- 467 izom- és ínstruktúra, 201 csont, MRI-alapú 3D modell
+- Két 3D testmodell: tankönyvi **atlasz-nézet** (kitisztított Écorché modell, narancsvörös izmok, fehér inak) és az eredeti **MRI-modell** (467 izom- és ínstruktúra, 201 csont)
 - Bontás négy rétegben, a felszíntől a legmélyebb izmokig
 - Magyar és latin nevek, működés, eredés és tapadás a fő izmoknál
 - Kvíz: keresd meg a testen a megadott izmot
@@ -21,14 +21,16 @@ Sima statikus weboldal, build lépés nélkül:
 - `index.html` – a felület és a 3D logika (three.js r128)
 - `lib/data.js` – magyar izomadatbázis és a modellnevek hozzárendelése
 - `lib/layers.js` – az izmok réteg szerinti besorolása (sugárkövetéssel számolva)
-- `models/*.glb` – tömörített 3D modellek (meshopt), az izmokban előre számolt árnyékolással
+- `models/ecorche.glb` – az atlasz-nézet modellje
+- `models/anatomy.glb`, `models/skeleton.glb` – az MRI-modell, előre számolt árnyékolással
 - `sw.js`, `manifest.webmanifest` – telepíthető, offline is működő alkalmazás (PWA)
 
 Helyi futtatás: `python3 -m http.server` a mappában, majd http://localhost:8000
 
 ## Források és licencek
 
-- **3D modell:** [BodyParts3D](https://lifesciencedb.jp/bp3d/), © The Database Center for Life Science, [CC BY-SA 2.1 Japan](https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en)
+- **Atlasz-modell:** [Écorché](https://github.com/Charleeh/ecorche), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), BodyParts3D és Z-Anatomy alapján
+- **MRI-modell:** [BodyParts3D](https://lifesciencedb.jp/bp3d/), © The Database Center for Life Science, [CC BY-SA 2.1 Japan](https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en)
 - **Kiegészítő modellek:** [Z-Anatomy](https://www.z-anatomy.com/), Gauthier Kervyn, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
 - **Modell-előfeldolgozás:** [BodyExplorer](https://github.com/JohanBellander/BodyExplorer), J. Bellander, MIT
 - **3D motor:** [three.js](https://threejs.org/), MIT
