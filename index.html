@@ -65,6 +65,7 @@ button,input{font:inherit;color:inherit}
 .peel button[data-p="2"] i{background:linear-gradient(transparent 0 50%,#7a231e 50% 75%,#e6dcc7 75%)}
 .peel button[data-p="3"] i{background:linear-gradient(transparent 0 75%,#e6dcc7 75%)}
 .peel button.on{background:var(--accent-soft);color:var(--ink);font-weight:600}
+.seg.look{display:flex}.seg.look button{flex:1;padding:6px 8px}
 .peeldesc{font-size:13px;color:var(--muted);margin:10px 0 0;min-height:3em}
 .check{display:flex;gap:8px;align-items:center;cursor:pointer;margin-top:8px;color:var(--muted);font-size:13px}
 input[type=range]{width:100%;accent-color:var(--accent)}
@@ -181,6 +182,14 @@ input[type=range]{width:100%;accent-color:var(--accent)}
       <button class="btn" id="resetall" style="width:100%;margin-top:6px">Minden izom vissza</button>
     </section>
     <section>
+      <p class="lab">Megjelenés</p>
+      <div class="seg look" id="look" role="group" aria-label="Megjelenés">
+        <button data-look="real" class="on">Valósághű</button>
+        <button data-look="illu">Illusztráció</button>
+      </div>
+      <p class="peeldesc" id="lookdesc" style="min-height:0"></p>
+    </section>
+    <section>
       <p class="lab">Izmok <small id="count"></small></p>
       <input class="search" id="search" type="search" placeholder="Keresés magyar vagy latin névre">
       <div id="list"></div>
@@ -238,7 +247,7 @@ controls.minDistance=0.25; controls.maxDistance=6; controls.update();
 const key=new THREE.DirectionalLight(0xfff4ea,1.7); key.position.set(1.6,3.2,2.4); scene.add(key);
 const rim=new THREE.DirectionalLight(0xcfe2ff,1.1); rim.position.set(-1.8,1.6,-2.6); scene.add(rim);
 const rim2=new THREE.DirectionalLight(0xcfe2ff,0.6); rim2.position.set(2,1,-2.4); scene.add(rim2);
-scene.add(new THREE.HemisphereLight(0xffffff,0x4a2a26,0.25));
+const hemi=new THREE.HemisphereLight(0xffffff,0x4a2a26,0.25); scene.add(hemi);
 
 const root=new THREE.Group(); root.rotation.x=-Math.PI/2; root.scale.setScalar(0.001); scene.add(root);
 
@@ -253,20 +262,24 @@ float fib(vec3 q){vec2 c=vec2(dot(q,uU),dot(q,uV))*uFreq; float a=dot(q,uAxis);
 `;
 function muscleMaterial(color,o){
   const m=new THREE.MeshPhysicalMaterial({color,roughness:o.conn?.5:.42,metalness:0,clearcoat:o.conn?.15:.35,clearcoatRoughness:.38,vertexColors:true,envMapIntensity:.55});
-  m.userData.u={uAxis:{value:o.axis},uU:{value:o.U},uV:{value:o.V},uScale:{value:o.scale},uRange:{value:o.range},uTendon:{value:o.tendon},uAmt:{value:o.conn?.35:1},uFreq:{value:o.conn?120:260}};
+  m.userData.u={uAxis:{value:o.axis},uU:{value:o.U},uV:{value:o.V},uScale:{value:o.scale},uRange:{value:o.range},uTendon:{value:o.tendon},uAmt:{value:o.conn?.35:1},uFreq:{value:o.conn?120:260},uIllu:ILLU};
   m.onBeforeCompile=sh=>{
     Object.assign(sh.uniforms,m.userData.u);
     sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform float uScale;\nvarying vec3 vObj;')
       .replace('#include <begin_vertex>','#include <begin_vertex>\nvObj=position*uScale;');
-    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uAxis,uU,uV;uniform vec2 uRange;uniform float uTendon,uAmt,uFreq;\nvarying vec3 vObj;\n'+NOISE)
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uAxis,uU,uV;uniform vec2 uRange;uniform float uTendon,uAmt,uFreq,uIllu;\nvarying vec3 vObj;\n'+NOISE)
       .replace('#include <color_fragment>',`#include <color_fragment>
         float fF=fib(vObj);
         float ax=clamp((dot(vObj,uAxis)-uRange.x)/(uRange.y-uRange.x),0.,1.);
-        float tend=uTendon*(1.-smoothstep(.0,.08,ax)+smoothstep(.92,1.,ax));
-        diffuseColor.rgb*=mix(1.,mix(.72,1.16,fF),uAmt);
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.74,.64)*vColor.rgb,tend);`)
+        float tw=mix(.08,.13,uIllu);
+        float tend=uTendon*(1.-smoothstep(.0,tw,ax)+smoothstep(1.-tw,1.,ax));
+        diffuseColor.rgb*=mix(1.,vColor.r,uIllu*.35);
+        diffuseColor.rgb*=mix(1.,mix(mix(.72,.6,uIllu),mix(1.16,1.22,uIllu),fF),uAmt);
+        diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.9,1.55,1.2),uIllu*uAmt*smoothstep(.6,.85,fF)*.5);
+        vec3 tCol=mix(vec3(.80,.74,.64),vec3(.95,.93,.89),uIllu);
+        diffuseColor.rgb=mix(diffuseColor.rgb,tCol*mix(vColor.rgb,sqrt(vColor.rgb),uIllu),tend);`)
       .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
-        {float mHH=fib(vObj)*uAmt*.0009; vec2 mDH=vec2(dFdx(mHH),dFdy(mHH));
+        {float mHH=fib(vObj)*uAmt*mix(.0009,.0016,uIllu); vec2 mDH=vec2(dFdx(mHH),dFdy(mHH));
          vec3 mSX=dFdx(-vViewPosition); vec3 mSY=dFdy(-vViewPosition); vec3 mR1=cross(mSY,normal); vec3 mR2=cross(normal,mSX);
          float mDet=dot(mSX,mR1); vec3 mG=sign(mDet)*(mDH.x*mR1+mDH.y*mR2); normal=normalize(abs(mDet)*normal-mG);}`);
   };
@@ -299,6 +312,13 @@ const muscles=[], bones=[];
 const state={peel:0,ghost:true,skel:true,skelOp:1,explode:0,sel:null,selMesh:null,hover:null,hidden:new Set(),solo:null,
   mode:'explore',q:null,score:0,tries:0,hist:[],locked:false,fb:null};
 
+const ILLU={value:0};
+// atlasz-illusztráció: egységes narancsvörös izmok, ezüstfehér inak és pólyák
+function illuColorFor(id,name,conn){
+  if(conn) return new THREE.Color(0xf0ebe0);
+  let h=0; for(const c of id)h=(h*31+c.charCodeAt(0))%997;
+  const c=new THREE.Color(); c.setHSL(0.018+(h%5)*0.002,0.82,0.29+(h%7)*0.006); return c;
+}
 function colorFor(id,name){
   if(CONN.test(name)) return new THREE.Color(0xd8ccb6);
   let h=0; for(const c of id)h=(h*31+c.charCodeAt(0))%997;
@@ -330,7 +350,7 @@ Promise.all([load('models/anatomy.glb','a'),load('models/skeleton.glb','b')]).th
     o.material=muscleMaterial(colorFor(id,name),Object.assign(fr,{conn}));
     const side=/\bleft\b/.test(name)?'bal':/\bright\b/.test(name)?'jobb':null;
     let layer=LAYERS[name]; if(layer===undefined)layer=1; layer=Math.min(layer,3);
-    o.userData={id,name,part:r[2],side,layer,base:o.material.color.clone()};
+    o.userData={id,name,part:r[2],side,layer,conn,real:o.material.color.clone(),illu:illuColorFor(id,name,conn)}; o.userData.base=o.userData.real;
     muscles.push(o); byId[id].push(o);
   });
   const box=new THREE.Box3().setFromObject(A.scene), ctr=box.getCenter(new THREE.Vector3());
@@ -345,7 +365,7 @@ Promise.all([load('models/anatomy.glb','a'),load('models/skeleton.glb','b')]).th
   VIEWS.y=ctr.y; VIEWS.z=ctr.z; controls.target.set(0,ctr.y,0); camera.position.set(1.0,ctr.y+0.12,3.6); controls.update();
   $('loading').hidden=true;
   $('count').textContent=`${Object.values(byId).filter(a=>a.length).length} izom és csoport, ${muscles.length} darab`;
-  renderList(); applyAll(); select('bic');
+  renderList(); setLook('real'); select('bic');
 }).catch(err=>{$('loading').innerHTML='<div>A 3D modellt nem sikerült betölteni.</div><div style="font-size:12px">Frissítsd az oldalt. Ha újra előjön, a böngésződ valószínűleg nem támogatja a WebGL-t.</div>';console.error(err);});
 
 /* ---------- Láthatóság és kiemelés ---------- */
@@ -378,6 +398,19 @@ function applyAll(){
   $('resetall').disabled=!state.hidden.size&&!state.solo;
 }
 function minLayer(id){return Math.min(...byId[id].map(m=>m.userData.layer));}
+const LOOK_TXT={real:'Valódi izomszínek, minden izom kicsit más árnyalatú, hogy jól elkülönüljenek.',
+  illu:'Tankönyvi illusztráció: egységes narancsvörös izmok, erős rostok, fényes fehér inak és pólyák.'};
+function setLook(l){
+  state.look=l; const il=l==='illu'; ILLU.value=il?1:0;
+  muscles.forEach(m=>{const u=m.userData,mat=m.material; u.base=il?u.illu:u.real;
+    mat.clearcoat=il?(u.conn?.9:.75):(u.conn?.15:.35); mat.clearcoatRoughness=il?.22:.38; mat.roughness=il?(u.conn?.3:.38):(u.conn?.5:.42);});
+  if(bones[0]){const bm=bones[0].material; bm.color.set(il?0xf2eee6:0xe8dcc2); bm.clearcoat=il?.8:.1; bm.roughness=il?.3:.6;}
+  renderer.toneMappingExposure=il?1.05:1.0; key.intensity=il?1.5:1.7; hemi.intensity=il?.5:.25; rim.intensity=il?.8:1.1;
+  document.querySelectorAll('#look button').forEach(b=>b.classList.toggle('on',b.dataset.look===l));
+  $('lookdesc').textContent=LOOK_TXT[l];
+  applyAll();
+}
+document.querySelectorAll('#look button').forEach(b=>b.onclick=()=>setLook(b.dataset.look));
 
 /* ---------- Kamera ---------- */
 let camAnim=null; const VIEWS={y:.85,z:0};

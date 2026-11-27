@@ -1,6 +1,6 @@
 // Offline gyorsítótár: első megnyitáskor mindent elment, utána internet nélkül is indul.
 // Új verzió kiadásakor növeld a VERSION számot, így a gépek letöltik a frissítést.
-const VERSION = 'izomatlasz-v1';
+const VERSION = 'izomatlasz-v2';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
   'lib/three.min.js', 'lib/OrbitControls.js', 'lib/GLTFLoader.js', 'lib/meshopt_decoder.js',
