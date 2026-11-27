@@ -273,9 +273,11 @@ function muscleMaterial(color,o){
         float ax=clamp((dot(vObj,uAxis)-uRange.x)/(uRange.y-uRange.x),0.,1.);
         float tw=mix(.08,.13,uIllu);
         float tend=uTendon*(1.-smoothstep(.0,tw,ax)+smoothstep(1.-tw,1.,ax));
-        diffuseColor.rgb*=mix(1.,vColor.r,uIllu*.35);
-        diffuseColor.rgb*=mix(1.,mix(mix(.72,.6,uIllu),mix(1.16,1.22,uIllu),fF),uAmt);
-        diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.9,1.55,1.2),uIllu*uAmt*smoothstep(.6,.85,fF)*.5);
+        diffuseColor.rgb*=mix(1.,mix(mix(.72,.82,uIllu),mix(1.16,1.1,uIllu),fF),uAmt);
+        float fSt=abs(sin((dot(vObj,uU)*uFreq*.55+fF*3.)*3.14159));
+        float fLn=smoothstep(.80,.97,fSt)*uIllu*uAmt;
+        diffuseColor.rgb=mix(diffuseColor.rgb,min(diffuseColor.rgb*vec3(1.75,1.5,1.25)+.03,vec3(1.)),fLn*.75);
+        diffuseColor.rgb*=mix(1.,1.-.35*smoothstep(.0,.25,1.-fSt),uIllu*uAmt*.5);
         vec3 tCol=mix(vec3(.80,.74,.64),vec3(.95,.93,.89),uIllu);
         diffuseColor.rgb=mix(diffuseColor.rgb,tCol*mix(vColor.rgb,sqrt(vColor.rgb),uIllu),tend);`)
       .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
@@ -315,9 +317,9 @@ const state={peel:0,ghost:true,skel:true,skelOp:1,explode:0,sel:null,selMesh:nul
 const ILLU={value:0};
 // atlasz-illusztráció: egységes narancsvörös izmok, ezüstfehér inak és pólyák
 function illuColorFor(id,name,conn){
-  if(conn) return new THREE.Color(0xf0ebe0);
+  if(conn) return new THREE.Color(0xf4f1ea);
   let h=0; for(const c of id)h=(h*31+c.charCodeAt(0))%997;
-  const c=new THREE.Color(); c.setHSL(0.018+(h%5)*0.002,0.82,0.29+(h%7)*0.006); return c;
+  const c=new THREE.Color(); c.setHSL(0.018,0.86,0.30+(h%7)*0.004); return c;
 }
 function colorFor(id,name){
   if(CONN.test(name)) return new THREE.Color(0xd8ccb6);
@@ -351,6 +353,7 @@ Promise.all([load('models/anatomy.glb','a'),load('models/skeleton.glb','b')]).th
     const side=/\bleft\b/.test(name)?'bal':/\bright\b/.test(name)?'jobb':null;
     let layer=LAYERS[name]; if(layer===undefined)layer=1; layer=Math.min(layer,3);
     o.userData={id,name,part:r[2],side,layer,conn,real:o.material.color.clone(),illu:illuColorFor(id,name,conn)}; o.userData.base=o.userData.real;
+    o.material.polygonOffset=true; o.material.polygonOffsetFactor=layer*1.5; o.material.polygonOffsetUnits=layer*6+(conn?3:0);
     muscles.push(o); byId[id].push(o);
   });
   const box=new THREE.Box3().setFromObject(A.scene), ctr=box.getCenter(new THREE.Vector3());
@@ -403,9 +406,9 @@ const LOOK_TXT={real:'Valódi izomszínek, minden izom kicsit más árnyalatú, 
 function setLook(l){
   state.look=l; const il=l==='illu'; ILLU.value=il?1:0;
   muscles.forEach(m=>{const u=m.userData,mat=m.material; u.base=il?u.illu:u.real;
-    mat.clearcoat=il?(u.conn?.9:.75):(u.conn?.15:.35); mat.clearcoatRoughness=il?.22:.38; mat.roughness=il?(u.conn?.3:.38):(u.conn?.5:.42);});
-  if(bones[0]){const bm=bones[0].material; bm.color.set(il?0xf2eee6:0xe8dcc2); bm.clearcoat=il?.8:.1; bm.roughness=il?.3:.6;}
-  renderer.toneMappingExposure=il?1.05:1.0; key.intensity=il?1.5:1.7; hemi.intensity=il?.5:.25; rim.intensity=il?.8:1.1;
+    mat.clearcoat=il?1:(u.conn?.15:.35); mat.clearcoatRoughness=il?.16:.38; mat.roughness=il?(u.conn?.25:.34):(u.conn?.5:.42);});
+  if(bones[0]){const bm=bones[0].material; bm.color.set(il?0xf4f1ea:0xe8dcc2); bm.clearcoat=il?1:.1; bm.roughness=il?.25:.6;}
+  renderer.toneMappingExposure=il?1.0:1.0; key.intensity=il?2.3:1.7; hemi.intensity=il?.38:.25; rim.intensity=il?1.3:1.1; key.position.set(il?1.2:1.6,3.2,il?3:2.4);
   document.querySelectorAll('#look button').forEach(b=>b.classList.toggle('on',b.dataset.look===l));
   $('lookdesc').textContent=LOOK_TXT[l];
   applyAll();
@@ -577,7 +580,51 @@ renderer.domElement.addEventListener('pointerup',e=>{
 window.addEventListener('keydown',e=>{if(e.key==='Escape'&&state.mode==='explore')select(null);});
 
 /* ---------- Render ---------- */
-function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+/* ---------- Illusztrált mód: kontúrvonalak utómunkával ----------
+   1) a jelenet egy képbe renderelődik, 2) egy „izomtérkép”, ahol minden darab saját színt kap,
+   3) ahol a térképen két szomszédos képpont más izomhoz tartozik, oda sötét vonal kerül, a színek pedig telítettebbek lesznek. */
+const RT_OPT={minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat};
+const colRT=(THREE.WebGLMultisampleRenderTarget&&renderer.capabilities.isWebGL2)?new THREE.WebGLMultisampleRenderTarget(1,1,RT_OPT):new THREE.WebGLRenderTarget(1,1,RT_OPT);
+colRT.texture.encoding=THREE.sRGBEncoding;
+const idRT=new THREE.WebGLRenderTarget(1,1,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,format:THREE.RGBAFormat});
+const postMat=new THREE.ShaderMaterial({
+  uniforms:{tCol:{value:colRT.texture},tId:{value:idRT.texture},px:{value:new THREE.Vector2()},uW:{value:1.3}},
+  vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:`varying vec2 vUv;uniform sampler2D tCol,tId;uniform vec2 px;uniform float uW;
+    float df(vec2 o,vec3 c0){vec3 c=texture2D(tId,vUv+o*px*uW).rgb;return step(.002,distance(c,c0));}
+    void main(){
+      vec4 col=texture2D(tCol,vUv); vec3 i0=texture2D(tId,vUv).rgb;
+      float e=df(vec2(1,0),i0)+df(vec2(-1,0),i0)+df(vec2(0,1),i0)+df(vec2(0,-1),i0)
+             +.7*(df(vec2(1,1),i0)+df(vec2(-1,1),i0)+df(vec2(1,-1),i0)+df(vec2(-1,-1),i0));
+      e=clamp(e/2.2,0.,1.);
+      float a=col.a; vec3 c=a>.001?col.rgb/a:vec3(0.);
+      float l=dot(c,vec3(.299,.587,.114)); c=mix(vec3(l),c,1.32); c=clamp((c-.5)*1.18+.5,0.,1.);
+      vec3 ink=vec3(.24,.07,.04);
+      float outA=max(a,e*.95);
+      vec3 outC=mix(c,ink,e*.82);
+      outC=a>.001?outC:ink;
+      gl_FragColor=vec4(outC*outA,outA);
+    }`,
+  depthTest:false,depthWrite:false,transparent:true,premultipliedAlpha:true,blending:THREE.CustomBlending,
+  blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor
+});
+const postScene=new THREE.Scene(), postCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
+postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),postMat));
+const idMats=new Map(); let idSwap=[];
+function idMatFor(o,i){let m=idMats.get(o);if(!m){m=new THREE.MeshBasicMaterial({color:new THREE.Color(((i*37)%251+3)/255,(((i*91)>>3)%251+3)/255,((i*13)%241+9)/255)});
+  if(o.material.polygonOffset){m.polygonOffset=true;m.polygonOffsetFactor=o.material.polygonOffsetFactor;m.polygonOffsetUnits=o.material.polygonOffsetUnits;}m.toneMapped=false;idMats.set(o,m);}return m;}
+function renderIllu(){
+  renderer.setRenderTarget(colRT); renderer.setClearColor(0x000000,0); renderer.clear(); renderer.render(scene,camera);
+  const all=muscles.concat(bones); idSwap.length=0;
+  all.forEach((o,i)=>{const ghost=o.material.transparent&&o.material.opacity<.5; idSwap.push([o,o.material,o.visible]); if(ghost)o.visible=false; o.material=idMatFor(o,i+1);});
+  const env=scene.environment; scene.environment=null; const tm=renderer.toneMapping; renderer.toneMapping=THREE.NoToneMapping;
+  renderer.setRenderTarget(idRT); renderer.setClearColor(0x000000,1); renderer.clear(); renderer.render(scene,camera);
+  idSwap.forEach(([o,m,v])=>{o.material=m;o.visible=v;}); scene.environment=env; renderer.toneMapping=tm;
+  renderer.setRenderTarget(null); renderer.setClearColor(0x000000,0); renderer.clear(); renderer.render(postScene,postCam);
+}
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
+  const pr=renderer.getPixelRatio(),W=Math.max(1,Math.floor(w*pr)),H=Math.max(1,Math.floor(h*pr));
+  colRT.setSize(W,H); idRT.setSize(W,H); postMat.uniforms.px.value.set(1/W,1/H); postMat.uniforms.uW.value=Math.max(1,pr*.85);}
 new ResizeObserver(resize).observe(stage); resize();
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyAll);
 new MutationObserver(applyAll).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
@@ -588,7 +635,7 @@ function loop(now){
     camera.position.lerpVectors(camAnim.from,camAnim.to,e); controls.target.lerpVectors(camAnim.tFrom,camAnim.tTo,e);
     if(t>=1)camAnim=null;
   }
-  controls.update(); renderer.render(scene,camera); requestAnimationFrame(loop);
+  controls.update(); if(state.look==='illu'&&muscles.length)renderIllu(); else {renderer.setRenderTarget(null);renderer.render(scene,camera);} requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
 })();
