@@ -1,6 +1,9 @@
 // Offline gyorsítótár: első megnyitáskor mindent elment, utána internet nélkül is indul.
-// Új verzió kiadásakor növeld a VERSION számot, így a gépek letöltik a frissítést.
-const VERSION = 'izomatlasz-v6';
+// Az oldalt és az adatfájlokat mindig előbb a netről kéri (így a frissítés azonnal látszik),
+// és csak internet nélkül használja a mentett példányt. A nagy, ritkán változó fájlokat
+// (3D modellek, three.js, ikonok) a gyorsítótárból adja.
+// Ha a modellek vagy a könyvtárak változnak, növeld a VERSION számot, így a gépek újra letöltik őket.
+const VERSION = 'izomatlasz-v7';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
   'lib/three.min.js', 'lib/OrbitControls.js', 'lib/GLTFLoader.js', 'lib/meshopt_decoder.js',
@@ -8,6 +11,8 @@ const FILES = [
   'models/ecorche.glb', 'models/anatomy.glb', 'models/skeleton.glb',
   'icons/icon-192.png', 'icons/icon-512.png'
 ];
+const STATIC = /\.(glb|png)$|\/lib\/(three\.min|OrbitControls|GLTFLoader|meshopt_decoder|RoomEnvironment)\.js$/;
+
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
@@ -15,13 +20,23 @@ self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
+
+const save = (req, res) => {
+  if (res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); }
+  return res;
+};
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET') return;
-  e.respondWith(caches.match(e.request).then(hit => hit || fetch(e.request).then(res => {
-    // a webes betűtípusokat is elmentjük, ha egyszer letöltődtek
-    if (res.ok && /fonts\.(googleapis|gstatic)\.com/.test(e.request.url)) {
-      const copy = res.clone(); caches.open(VERSION).then(c => c.put(e.request, copy));
-    }
-    return res;
-  }).catch(() => hit)));
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  const fonts = /fonts\.(googleapis|gstatic)\.com/.test(url.host);
+  if (url.origin !== location.origin && !fonts) return;
+
+  // nagy fájlok és betűtípusok: előbb a gyorsítótár
+  if (fonts || STATIC.test(url.pathname)) {
+    e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => save(req, res))));
+    return;
+  }
+  // oldal és adatfájlok: előbb a net, internet nélkül a mentett példány
+  e.respondWith(fetch(req).then(res => save(req, res)).catch(() => caches.match(req, {ignoreSearch: true})));
 });

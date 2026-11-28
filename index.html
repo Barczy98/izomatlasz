@@ -892,6 +892,13 @@ useBody('atlas');
 })();
 </script>
 
-<script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
+<script>
+// offline mód; ha új változat érkezik, az oldal egyszer magától újratölt
+if("serviceWorker" in navigator)addEventListener("load",()=>{
+  const sw=navigator.serviceWorker, hadOld=!!sw.controller; let reloaded=false;
+  sw.addEventListener("controllerchange",()=>{if(hadOld&&!reloaded){reloaded=true;location.reload();}});
+  sw.register("sw.js").then(r=>r.update()).catch(()=>{});
+});
+</script>
 </body>
 </html>
