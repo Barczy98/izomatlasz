@@ -27,6 +27,7 @@ Sima statikus weboldal, build lépés nélkül:
 - `lib/layers.js` – az izmok réteg szerinti besorolása (sugárkövetéssel számolva)
 - `models/ecorche.glb` – az atlasz-nézet modellje
 - `models/anatomy.glb`, `models/skeleton.glb` – az MRI-modell, előre számolt árnyékolással
+- `models/sacrum.glb` – keresztcsont az MRI-modellhez (az MRI-csontvázból hiányzik, ezért az atlasz-modellből van átvéve és a helyére illesztve)
 - `sw.js`, `manifest.webmanifest` – telepíthető, offline is működő alkalmazás (PWA)
 
 Helyi futtatás: `python3 -m http.server` a mappában, majd http://localhost:8000

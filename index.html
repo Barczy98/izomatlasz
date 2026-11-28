@@ -456,7 +456,8 @@ function colorFor(id,name){
    - „real”: a BodyParts3D MRI-modell, előre számolt rétegekkel és árnyékolással
    A modellek bináris GLB fájlok; .wasm kiterjesztéssel vannak feltöltve, mert az artifact tárhely csak ezt a bináris típust szolgálja ki. */
 const loader=new THREE.GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
-const BODY_FILES={atlas:[['models/ecorche.glb',1]],real:[['models/anatomy.glb',.77],['models/skeleton.glb',.23]]};
+// az MRI-modell csontvázából hiányzik a keresztcsont: a sacrum.glb az atlasz-modellé, az MRI-modell helyére illesztve
+const BODY_FILES={atlas:[['models/ecorche.glb',1]],real:[['models/anatomy.glb',.75],['models/skeleton.glb',.22],['models/sacrum.glb',.03]]};
 const BODIES={};
 function loadFiles(kind){
   const files=BODY_FILES[kind], prog=files.map(()=>0);
@@ -484,10 +485,11 @@ function addBone(b,o,rawName,mat){
   o.userData={bone:true,id:r?r[0]:null,name,part:r?r[1]:null,partRo:r?r[2]:null,ord:r?r[3]:0,side:sideOf(name),base:o.material.color.clone()};
   b.bones.push(o); if(r)b.bById[r[0]].push(o);
 }
-function buildReal([A,S]){
+function buildReal([A,S,X]){
   const b=newBody('real',root);
   const boneMat=new THREE.MeshPhysicalMaterial({color:0xe8dcc2,roughness:.6,clearcoat:.1,metalness:0,envMapIntensity:.5});
   S.scene.traverse(o=>{if(o.isMesh){denorm(o.geometry);addBone(b,o,o.name.replace(/_/g,' '),boneMat);}});
+  if(X){X.scene.traverse(o=>{if(o.isMesh)addBone(b,o,o.name,boneMat);}); root.add(X.scene);}
   A.scene.traverse(o=>{if(o.isMesh)denorm(o.geometry);});
   root.add(S.scene); root.add(A.scene); root.updateMatrixWorld(true);
   A.scene.traverse(o=>{
@@ -608,7 +610,7 @@ function boneVisible(m){
   if(state.solo) return u.id===state.solo;
   return !state.hidden.has(u.id);
 }
-const WHITE=new THREE.Color(1,1,1), BLACK=new THREE.Color(0,0,0), HOVER=new THREE.Color('#1f6fe0');
+const WHITE=new THREE.Color(1,1,1), BLACK=new THREE.Color(0,0,0), HOVER=new THREE.Color('#1559d6');
 // a kiválasztott csoporton belül erősebben látszik, amire kattintottál vagy amit a listában kiválasztottál
 const strongSel=m=>state.selMesh===m||(!!state.selPart&&m.userData.part===state.selPart);
 function accent(){return new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()||'#0b7a83');}
@@ -645,8 +647,9 @@ function applyAll(){
     const partMode=!!(state.selPart||state.selMesh), strong=sel&&(!partMode||strongSel(m));
     mat.color.copy(u.base); if(sel)mat.color.lerp(acc,strong?.9:.3);
     mat.emissive.copy(sel?acc:BLACK); mat.emissiveIntensity=sel?(strong?.45:.06):0;
-    // az egér alatti csont kék, a kijelölésnél is erősebben
-    if(state.hoverMesh===m){mat.color.copy(HOVER); mat.emissive.copy(HOVER); mat.emissiveIntensity=.12;}
+    // az egér alatti csont és a másik oldali párja (pl. mindkét combcsont, mindkét 4. borda) kék
+    const hu=state.hoverMesh&&state.hoverMesh.userData;
+    if(hu&&u.id===hu.id&&u.part===hu.part){mat.color.copy(HOVER); mat.emissive.copy(HOVER); mat.emissiveIntensity=state.hoverMesh===m?.2:.16;}
   });
   const k=state.explode/100*.09;
   muscles.forEach(m=>{const u=m.userData;if(u.dir)m.position.copy(u.pos0).addScaledVector(u.dir,k*u.unit*(1+(3-u.layer)*0.8));});
