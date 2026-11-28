@@ -1,6 +1,6 @@
 # Izomatlasz
 
-Interaktív 3D izomatlasz iskolásoknak, magyarul. Az emberi izomzat rétegenként bontható, minden izomra rá lehet kattintani, és van benne kvíz.
+Interaktív 3D anatómiai atlasz iskolásoknak, magyarul és románul. Az emberi izomzat rétegenként bontható, minden izomra és csontra rá lehet kattintani, és van benne kvíz.
 
 **Kipróbálás:** https://barczy98.github.io/izomatlasz/
 
@@ -10,8 +10,10 @@ A böngésző címsorában megjelenő „Telepítés” gombbal (Chrome, Edge) s
 
 - Két 3D testmodell: tankönyvi **atlasz-nézet** (kitisztított Écorché modell, narancsvörös izmok, fehér inak) és az eredeti **MRI-modell** (467 izom- és ínstruktúra, 201 csont)
 - Bontás négy rétegben, a felszíntől a legmélyebb izmokig
+- **Csontok** nézet: kb. 36 csont és csontcsoport (koponya, gerinc, mellkas, végtagok), csonttípus, szerep, ízesülés; a bordáknál, csigolyáknál, ujjperceknél azt is kiírja, pontosan melyikre kattintottál
+- **Nyelvválasztás**: magyar (HU) és román (RO); az app megjegyzi a választást, román nyelvű böngészőben magától románul indul
 - Magyar és latin nevek, működés, eredés és tapadás a fő izmoknál
-- Kvíz: keresd meg a testen a megadott izmot
+- Kvíz: keresd meg a testen a megadott izmot vagy csontot
 - Izmok szétszedése, egyenkénti levétele, csontváz átlátszósága
 
 ## Felépítés
@@ -20,6 +22,8 @@ Sima statikus weboldal, build lépés nélkül:
 
 - `index.html` – a felület és a 3D logika (three.js r128)
 - `lib/data.js` – magyar izomadatbázis és a modellnevek hozzárendelése
+- `lib/data-ro.js` – az izomadatok román fordítása (ezt érdemes román biológiatanárral átnézetni)
+- `lib/bones.js` – magyar–román csontadatbázis és a modell csontneveinek hozzárendelése
 - `lib/layers.js` – az izmok réteg szerinti besorolása (sugárkövetéssel számolva)
 - `models/ecorche.glb` – az atlasz-nézet modellje
 - `models/anatomy.glb`, `models/skeleton.glb` – az MRI-modell, előre számolt árnyékolással

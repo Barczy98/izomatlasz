@@ -48,6 +48,8 @@ button,input{font:inherit;color:inherit}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:var(--bg);gap:2px}
 .seg button{border:0;background:transparent;padding:6px 16px;border-radius:999px;cursor:pointer;font-weight:600;color:var(--muted)}
 .seg button.on{background:var(--ink);color:var(--panel)}
+.ctrls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.seg.lang button{padding:6px 12px}
 
 .left,.right{background:var(--panel);overflow:auto;padding:18px 18px 24px;display:flex;flex-direction:column;gap:24px}
 .left{border-right:1px solid var(--line)}
@@ -70,7 +72,8 @@ button,input{font:inherit;color:inherit}
 .check{display:flex;gap:8px;align-items:center;cursor:pointer;margin-top:8px;color:var(--muted);font-size:13px}
 input[type=range]{width:100%;accent-color:var(--accent)}
 .ticks{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
-.views{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.views{display:grid;grid-template-columns:repeat(4,auto);gap:6px}
+.views .btn{padding:7px 4px}
 .btn{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:7px 10px;cursor:pointer;font-weight:600}
 .btn:hover{border-color:var(--ink)}
 .btn:disabled{opacity:.4;cursor:default;border-color:var(--line)}
@@ -141,63 +144,73 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 <body>
 <div class="app">
   <header class="bar">
-    <div class="brand"><h1>Izomatlasz</h1><span class="sub">Az emberi test, 1. fejezet: a vázizomzat</span></div>
-    <div class="seg" role="group" aria-label="Mód">
-      <button id="mode-explore" class="on">Felfedezés</button>
-      <button id="mode-quiz">Kvíz</button>
+    <div class="brand"><h1 data-t="brand">Izomatlasz</h1><span class="sub" data-t="sub">Az emberi test: izomzat és csontváz</span></div>
+    <div class="ctrls">
+      <div class="seg" id="sys" role="group" data-ta="sysAria" aria-label="Rendszer">
+        <button data-sys="mus" class="on" data-t="sysMus">Izmok</button>
+        <button data-sys="bone" data-t="sysBone">Csontok</button>
+      </div>
+      <div class="seg" role="group" data-ta="modeAria" aria-label="Mód">
+        <button id="mode-explore" class="on" data-t="explore">Felfedezés</button>
+        <button id="mode-quiz" data-t="quiz">Kvíz</button>
+      </div>
+      <div class="seg lang" id="lang" role="group" aria-label="Nyelv / Limba">
+        <button data-lang="hu" class="on" lang="hu" title="Magyar">HU</button>
+        <button data-lang="ro" lang="ro" title="Română">RO</button>
+      </div>
     </div>
   </header>
 
   <aside class="left">
-    <section>
-      <p class="lab">Bontás rétegenként</p>
+    <section id="sec-peel">
+      <p class="lab" data-t="peelLab">Bontás rétegenként</p>
       <div class="peel" id="peel">
-        <button data-p="0" class="on"><i></i>Felszín</button>
-        <button data-p="1"><i></i>2. réteg</button>
-        <button data-p="2"><i></i>3. réteg</button>
-        <button data-p="3"><i></i>Legmélyebb</button>
+        <button data-p="0" class="on"><i></i><span data-t="p0">Felszín</span></button>
+        <button data-p="1"><i></i><span data-t="p1">2. réteg</span></button>
+        <button data-p="2"><i></i><span data-t="p2">3. réteg</span></button>
+        <button data-p="3"><i></i><span data-t="p3">Legmélyebb</span></button>
       </div>
       <p class="peeldesc" id="peeldesc"></p>
-      <label class="check"><input type="checkbox" id="ghost" checked> A levett rétegek halványan látszódjanak</label>
+      <label class="check"><input type="checkbox" id="ghost" checked> <span data-t="ghost">A levett rétegek halványan látszódjanak</span></label>
+    </section>
+    <section id="sec-skel">
+      <p class="lab" data-t="skelLab">Csontváz</p>
+      <label class="check" style="margin:0 0 8px"><input type="checkbox" id="skel" checked> <span data-t="skelShow">Csontváz mutatása</span></label>
+      <input type="range" id="skelop" min="10" max="100" value="100" data-ta="skelAria" aria-label="Csontváz átlátszósága">
+      <div class="ticks"><span data-t="transp">átlátszó</span><span data-t="opaque">teljes</span></div>
+    </section>
+    <section id="sec-explode">
+      <p class="lab" data-t="expLab">Izmok szétszedése</p>
+      <input type="range" id="explode" min="0" max="100" value="0" data-ta="expAria" aria-label="Szétszedés mértéke">
+      <div class="ticks"><span data-t="together">együtt</span><span data-t="apart">szétszedve</span></div>
     </section>
     <section>
-      <p class="lab">Csontváz</p>
-      <label class="check" style="margin:0 0 8px"><input type="checkbox" id="skel" checked> Csontváz mutatása</label>
-      <input type="range" id="skelop" min="10" max="100" value="100" aria-label="Csontváz átlátszósága">
-      <div class="ticks"><span>átlátszó</span><span>teljes</span></div>
-    </section>
-    <section>
-      <p class="lab">Izmok szétszedése</p>
-      <input type="range" id="explode" min="0" max="100" value="0" aria-label="Szétszedés mértéke">
-      <div class="ticks"><span>együtt</span><span>szétszedve</span></div>
-    </section>
-    <section>
-      <p class="lab">Nézet</p>
+      <p class="lab" data-t="viewLab">Nézet</p>
       <div class="views">
-        <button class="btn" data-v="front">Elöl</button>
-        <button class="btn" data-v="left">Bal</button>
-        <button class="btn" data-v="back">Hátul</button>
-        <button class="btn" data-v="right">Jobb</button>
+        <button class="btn" data-v="front" data-t="vFront">Elöl</button>
+        <button class="btn" data-v="left" data-t="vLeft">Bal</button>
+        <button class="btn" data-v="back" data-t="vBack">Hátul</button>
+        <button class="btn" data-v="right" data-t="vRight">Jobb</button>
       </div>
       <button class="btn" id="resetall" style="width:100%;margin-top:6px">Minden izom vissza</button>
     </section>
     <section>
-      <p class="lab">Megjelenés</p>
-      <div class="seg look" id="look" role="group" aria-label="Megjelenés">
-        <button data-look="atlas" class="on">Atlasz</button>
-        <button data-look="real">MRI-modell</button>
+      <p class="lab" data-t="lookLab">Megjelenés</p>
+      <div class="seg look" id="look" role="group" data-ta="lookLab" aria-label="Megjelenés">
+        <button data-look="atlas" class="on" data-t="lookAtlas">Atlasz</button>
+        <button data-look="real" data-t="lookReal">MRI-modell</button>
       </div>
       <p class="peeldesc" id="lookdesc" style="min-height:0"></p>
     </section>
     <section>
-      <p class="lab">Izmok <small id="count"></small></p>
+      <p class="lab"><span id="listlab">Izmok</span> <small id="count"></small></p>
       <input class="search" id="search" type="search" placeholder="Keresés magyar vagy latin névre">
       <div id="list"></div>
     </section>
   </aside>
 
   <main class="stage" id="stage">
-    <div class="loading" id="loading"><div>A 3D modell töltődik…</div><div class="barw"><i id="loadbar"></i></div><div id="loadtxt" style="font-size:12px;font-variant-numeric:tabular-nums">0%</div></div>
+    <div class="loading" id="loading"><div data-t="loading">A 3D modell töltődik…</div><div class="barw"><i id="loadbar"></i></div><div id="loadtxt" style="font-size:12px;font-variant-numeric:tabular-nums">0%</div></div>
     <div class="tip" id="tip" hidden></div>
     <div class="hint" id="hint">Húzással forgatod, görgővel nagyítod, jobb gombbal mozgatod. Kattints egy izomra.</div>
   </main>
@@ -205,9 +218,9 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   <aside class="right">
     <div class="card" id="card"></div>
     <div class="note">
-      <p>Atlasz-nézet: <a href="https://github.com/Charleeh/ecorche" target="_blank" rel="noopener">Écorché</a> modell, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>. Mindkét modell alapja: BodyParts3D és Z-Anatomy.</p>
-      <p>MRI-modell: valódi MRI-felvételekből (BodyParts3D, © The Database Center for Life Science, <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en" target="_blank" rel="noopener">CC BY-SA 2.1 JP</a>), kiegészítve a Z-Anatomy modelljeivel (Gauthier Kervyn, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>). Feldolgozás: <a href="https://github.com/JohanBellander/BodyExplorer" target="_blank" rel="noopener">BodyExplorer</a> (MIT).</p>
-      <p>A rétegeket a gép számolta ki a modell alapján, ezért egy-egy izomnál eltérhet a tankönyvi besorolástól. A magyar szövegeket érdemes biológiatanárral átnézetni.</p>
+      <p data-th="note1"></p>
+      <p data-th="note2"></p>
+      <p data-th="note3"></p>
     </div>
   </aside>
 </div>
@@ -218,17 +231,108 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 <script src="lib/meshopt_decoder.js"></script>
 <script src="lib/RoomEnvironment.js"></script>
 <script src="lib/data.js"></script>
+<script src="lib/data-ro.js"></script>
+<script src="lib/bones.js"></script>
 <script src="lib/layers.js"></script>
 <script src="lib/atlas-layers.js"></script>
 <script>
 (function(){
 const $=id=>document.getElementById(id);
-const MUS=window.MUS, RULES=window.RULES, LAYERS=window.LAYERS;
-const REG=Object.fromEntries(window.REGIONS);
-const PEEL_TXT=['Az összes izom látszik, a bőr alatti felszíni réteggel együtt.',
-  'A felszíni izmok levéve. Előtűnnek az alattuk fekvők, például a felkarizom és a gázlóizom.',
-  'Két réteg levéve. Látszanak a mély izmok, például a lapocka alatti izom és a kis farizom.',
-  'Csak a legmélyebb izmok maradtak, közvetlenül a csontokon.'];
+const MUS=window.MUS, RULES=window.RULES, LAYERS=window.LAYERS, BONES=window.BONES, BKIND=window.BONE_KINDS;
+Object.entries(window.MUS_RO||{}).forEach(([k,v])=>{if(MUS[k])MUS[k].ro=v;});
+const PART_RO=window.PART_RO||{};
+const REG={};
+window.REGIONS.forEach(([k,hu])=>REG[k]=[hu,(window.REGIONS_RO||{})[k]||hu]);
+window.BONE_REGIONS.forEach(([k,hu,ro])=>REG[k]=[hu,ro]);
+
+/* ---------- Nyelvek: magyar és román ---------- */
+const LIC_BYSA4='<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>';
+const LIC_JP='<a href="https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en" target="_blank" rel="noopener">CC BY-SA 2.1 JP</a>';
+const A_ECO='<a href="https://github.com/Charleeh/ecorche" target="_blank" rel="noopener">Écorché</a>';
+const A_BE='<a href="https://github.com/JohanBellander/BodyExplorer" target="_blank" rel="noopener">BodyExplorer</a>';
+const T={
+ hu:{title:'Izomatlasz', brand:'Izomatlasz', sub:'Az emberi test: izomzat és csontváz',
+  sysAria:'Mit nézel?', sysMus:'Izmok', sysBone:'Csontok', modeAria:'Mód', explore:'Felfedezés', quiz:'Kvíz',
+  peelLab:'Bontás rétegenként', p0:'Felszín', p1:'2. réteg', p2:'3. réteg', p3:'Legmélyebb',
+  ghost:'A levett rétegek halványan látszódjanak',
+  skelLab:'Csontváz', skelShow:'Csontváz mutatása', transp:'átlátszó', opaque:'teljes', skelAria:'Csontváz átlátszósága',
+  expLab:'Izmok szétszedése', together:'együtt', apart:'szétszedve', expAria:'Szétszedés mértéke',
+  viewLab:'Nézet', vFront:'Elöl', vLeft:'Bal', vBack:'Hátul', vRight:'Jobb',
+  resetMus:'Minden izom vissza', resetBone:'Minden csont vissza',
+  lookLab:'Megjelenés', lookAtlas:'Atlasz', lookReal:'MRI-modell',
+  look_atlas:'Tankönyvi 3D atlasz: narancsvörös, fényes izmok világos rostcsíkokkal, fehér inakkal. Kitisztított modell, karok kissé eltárva.',
+  look_real:'Az eredeti MRI-alapú modell valódi izomszínekkel, minden izom kicsit más árnyalatú.',
+  listMus:'Izmok', listBone:'Csontok', search:'Keresés (magyar, román, latin)',
+  countMus:(n,m)=>`${n} izom és csoport, ${m} darab`, countBone:(n,m)=>`${n} csont és csoport, ${m} darab`,
+  loading:'A 3D modell töltődik…', loadFail:'A 3D modellt nem sikerült betölteni.',
+  loadFail2:'Frissítsd az oldalt. Ha újra előjön, a böngésződ valószínűleg nem támogatja a WebGL-t.',
+  hintMus:'Húzással forgatod, görgővel nagyítod, jobb gombbal mozgatod. Kattints egy izomra.',
+  hintBone:'Húzással forgatod, görgővel nagyítod, jobb gombbal mozgatod. Kattints egy csontra.',
+  peel:['Az összes izom látszik, a bőr alatti felszíni réteggel együtt.',
+    'A felszíni izmok levéve. Előtűnnek az alattuk fekvők, például a felkarizom és a gázlóizom.',
+    'Két réteg levéve. Látszanak a mély izmok, például a lapocka alatti izom és a kis farizom.',
+    'Csak a legmélyebb izmok maradtak, közvetlenül a csontokon.'],
+  soloTxt:'Csak a kiválasztott izom látszik. A „Mind mutatása” gombbal hozod vissza a többit.',
+  layers:['felszíni réteg','2. réteg','3. réteg','legmélyebb réteg'], conn:'kötőszövet',
+  pickMus:'Válassz egy izmot', pickMusP:'Kattints a testen egy izomra, vagy válaszd ki a bal oldali listából.',
+  pickBone:'Válassz egy csontot', pickBoneP:'Kattints a testen egy csontra, vagy válaszd ki a bal oldali listából.',
+  clicked:'Erre kattintottál:', sideL:'bal oldal', sideR:'jobb oldal',
+  focus:'Ráközelítés', solo:'Csak ezt mutasd', showAll:'Mind mutatása', hide:'Levétel',
+  what:'Mit csinál?', where:'Hol tapad?', origin:'Eredés', insertion:'Tapadás', good:'Jó tudni',
+  boneWhat:'Mi a szerepe?', boneArt:'Mivel ízesül?',
+  qAsk:'Keresd meg a testen, és kattints rá:', qGood:'Helyes!', qSkipped:'Kihagytad.', qMiss:'Nem talált.',
+  qShowSkip:n=>`Kiemeltem, hol van a(z) ${n}.`, qShowMiss:n=>`Erre kattintottál: ${n}. A helyeset kiemeltem.`,
+  qNext:'Következő kérdés', qSkip:'Kihagyom', qScore:(s,n)=>`<b>${s}</b> helyes ${n} kérdésből`, qExit:'Kilépés a kvízből',
+  noMatchMus:'Nincs ilyen nevű izom. Próbáld a latin nevével.', noMatchBone:'Nincs ilyen nevű csont. Próbáld a latin nevével.',
+  note1:`Atlasz-nézet: ${A_ECO} modell, ${LIC_BYSA4}. Mindkét modell alapja: BodyParts3D és Z-Anatomy.`,
+  note2:`MRI-modell: valódi MRI-felvételekből (BodyParts3D, © The Database Center for Life Science, ${LIC_JP}), kiegészítve a Z-Anatomy modelljeivel (Gauthier Kervyn, ${LIC_BYSA4}). Feldolgozás: ${A_BE} (MIT).`,
+  note3:'A rétegeket a gép számolta ki a modell alapján, ezért egy-egy izomnál eltérhet a tankönyvi besorolástól. A magyar szövegeket érdemes biológiatanárral átnézetni.'},
+ ro:{title:'Atlas anatomic', brand:'Atlas anatomic', sub:'Corpul uman: mușchii și scheletul',
+  sysAria:'Ce vrei să vezi?', sysMus:'Mușchi', sysBone:'Oase', modeAria:'Mod', explore:'Explorare', quiz:'Test',
+  peelLab:'Straturi musculare', p0:'Suprafață', p1:'Stratul 2', p2:'Stratul 3', p3:'Profund',
+  ghost:'Straturile îndepărtate să se vadă transparent',
+  skelLab:'Schelet', skelShow:'Arată scheletul', transp:'transparent', opaque:'opac', skelAria:'Transparența scheletului',
+  expLab:'Separarea mușchilor', together:'împreună', apart:'separați', expAria:'Gradul de separare',
+  viewLab:'Vedere', vFront:'Față', vLeft:'Stânga', vBack:'Spate', vRight:'Dreapta',
+  resetMus:'Arată din nou toți mușchii', resetBone:'Arată din nou toate oasele',
+  lookLab:'Aspect', lookAtlas:'Atlas', lookReal:'Model RMN',
+  look_atlas:'Atlas 3D ca în manual: mușchi roșu-portocalii, lucioși, cu dungi deschise, și tendoane albe. Model curățat, cu brațele puțin depărtate.',
+  look_real:'Modelul original, făcut din imagini RMN, cu culorile reale ale mușchilor; fiecare mușchi are o nuanță puțin diferită.',
+  listMus:'Mușchi', listBone:'Oase', search:'Caută (română, maghiară, latină)',
+  countMus:(n,m)=>`mușchi și grupe: ${n} · bucăți: ${m}`, countBone:(n,m)=>`oase și grupe: ${n} · bucăți: ${m}`,
+  loading:'Se încarcă modelul 3D…', loadFail:'Modelul 3D nu s-a putut încărca.',
+  loadFail2:'Reîncarcă pagina. Dacă se întâmplă din nou, probabil browserul tău nu suportă WebGL.',
+  hintMus:'Trage ca să rotești, folosește rotița ca să mărești și butonul drept ca să muți. Dă clic pe un mușchi.',
+  hintBone:'Trage ca să rotești, folosește rotița ca să mărești și butonul drept ca să muți. Dă clic pe un os.',
+  peel:['Se văd toți mușchii, inclusiv stratul superficial de sub piele.',
+    'Mușchii superficiali sunt îndepărtați. Apar cei de dedesubt, de exemplu mușchiul brahial și mușchiul solear.',
+    'Două straturi îndepărtate. Se văd mușchii profunzi, de exemplu mușchiul subscapular și fesierul mic.',
+    'Au rămas doar cei mai profunzi mușchi, direct pe oase.'],
+  soloTxt:'Se vede doar mușchiul ales. Cu butonul „Arată tot” îi aduci înapoi pe ceilalți.',
+  layers:['strat superficial','stratul 2','stratul 3','stratul cel mai profund'], conn:'țesut conjunctiv',
+  pickMus:'Alege un mușchi', pickMusP:'Dă clic pe un mușchi pe corp sau alege-l din lista din stânga.',
+  pickBone:'Alege un os', pickBoneP:'Dă clic pe un os pe corp sau alege-l din lista din stânga.',
+  clicked:'Ai dat clic pe:', sideL:'partea stângă', sideR:'partea dreaptă',
+  focus:'Apropie', solo:'Arată doar acesta', showAll:'Arată tot', hide:'Ascunde',
+  what:'Ce face?', where:'Unde se prinde?', origin:'Origine', insertion:'Inserție', good:'Bine de știut',
+  boneWhat:'Ce rol are?', boneArt:'Cu ce se articulează?',
+  qAsk:'Găsește-l pe corp și dă clic pe el:', qGood:'Corect!', qSkipped:'Ai sărit peste.', qMiss:'Greșit.',
+  qShowSkip:n=>`Am evidențiat unde se află: ${n}.`, qShowMiss:n=>`Ai dat clic pe: ${n}. L-am evidențiat pe cel corect.`,
+  qNext:'Următoarea întrebare', qSkip:'Sar peste', qScore:(s,n)=>`Răspunsuri corecte: <b>${s}</b> din ${n}`, qExit:'Ieși din test',
+  noMatchMus:'Nu există mușchi cu acest nume. Încearcă denumirea latină.', noMatchBone:'Nu există os cu acest nume. Încearcă denumirea latină.',
+  note1:`Vederea atlas: modelul ${A_ECO}, ${LIC_BYSA4}. Baza ambelor modele: BodyParts3D și Z-Anatomy.`,
+  note2:`Modelul RMN: din imagini RMN reale (BodyParts3D, © The Database Center for Life Science, ${LIC_JP}), completat cu modelele Z-Anatomy (Gauthier Kervyn, ${LIC_BYSA4}). Prelucrare: ${A_BE} (MIT).`,
+  note3:'Straturile au fost calculate automat pe baza modelului, de aceea la unii mușchi pot diferi de clasificarea din manual. Textele în limba română sunt traduse din maghiară și ar trebui verificate de un profesor de biologie.'}
+};
+const LANG_KEY='izomatlasz-lang';
+let lang=/^ro\b/i.test(navigator.language||'')?'ro':'hu';
+try{const s=localStorage.getItem(LANG_KEY); if(s==='hu'||s==='ro')lang=s;}catch(e){}
+const t=(k,...a)=>{const v=T[lang][k]!==undefined?T[lang][k]:T.hu[k]; return typeof v==='function'?v(...a):v;};
+// adatmező a választott nyelven ("n" = név); ha nincs román fordítás, marad a magyar
+const L=(d,f)=>{if(!d)return ''; if(lang==='ro'&&d.ro&&d.ro[f]!=null)return d.ro[f]; return (f==='n'?d.hu:d[f])||'';};
+const regName=k=>REG[k]?REG[k][lang==='ro'?1:0]:'';
+const partTxt=u=>u?(lang==='ro'?(u.partRo||u.part):u.part):null;
+const sideTxt=u=>u&&u.side?t(u.side==='L'?'sideL':'sideR'):'';
 
 /* ---------- Jelenet ---------- */
 const stage=$('stage');
@@ -312,9 +416,16 @@ function fiberFrame(mesh){
 const base=n=>n.replace(/\b(left|right) /,'').replace(/ of (left|right)\b/,'').replace(/ \(\d\)$/,'').replace(/ muscle$/,'').replace(/^set of /,'');
 const CONN=/tendon|ligament|membrane|retinaculum|fascia|tract|cartilage/;
 const byId={}; Object.keys(MUS).forEach(k=>{MUS[k].id=k;byId[k]=[];});
+const bById={}; Object.keys(BONES).forEach(k=>{BONES[k].id=k;bById[k]=[];});
 const muscles=[], bones=[];
-const state={peel:0,ghost:true,skel:true,skelOp:1,explode:0,sel:null,selMesh:null,hover:null,hidden:new Set(),solo:null,
+const state={sys:'mus',peel:0,ghost:true,skel:true,skelOp:1,explode:0,sel:null,selMesh:null,hover:null,hidden:new Set(),solo:null,
   mode:'explore',q:null,score:0,tries:0,hist:[],locked:false,fb:null};
+// az éppen nézett rendszer (izmok vagy csontok) adatai
+const isBone=()=>state.sys==='bone';
+const DATA=()=>isBone()?BONES:MUS;
+const BY=()=>isBone()?bById:byId;
+const defSel=()=>isBone()?'femur':'bic';
+const ofSys=o=>!!o.userData.bone===isBone();
 
 const ILLU={value:0};
 // atlasz-illusztráció: egységes narancsvörös izmok, ezüstfehér inak és pólyák
@@ -348,18 +459,25 @@ const denorm=g=>{const a=g.attributes.position; if(!a.normalized)return; const a
   const n=a.count, f=new Float32Array(n*3);
   for(let i=0;i<n;i++){f[3*i]=Math.max(a.getX(i)*k,-1);f[3*i+1]=Math.max(a.getY(i)*k,-1);f[3*i+2]=Math.max(a.getZ(i)*k,-1);}
   g.setAttribute('position',new THREE.BufferAttribute(f,3)); g.computeBoundingSphere(); g.computeBoundingBox();};
-function newBody(kind,group){const b={kind,group,muscles:[],bones:[],byId:{}};Object.keys(MUS).forEach(k=>b.byId[k]=[]);scene.add(group);return b;}
+function newBody(kind,group){const b={kind,group,muscles:[],bones:[],byId:{},bById:{}};Object.keys(MUS).forEach(k=>b.byId[k]=[]);Object.keys(BONES).forEach(k=>b.bById[k]=[]);scene.add(group);return b;}
+const sideOf=name=>/\bleft\b/i.test(name)?'L':/\bright\b/i.test(name)?'R':null;
 function addMuscle(b,o,name,id,part,layer,conn,material,baseCol){
   o.material=material;
-  const side=/\bleft\b/i.test(name)?'bal':/\bright\b/i.test(name)?'jobb':null;
-  o.userData={id,name,part,side,layer,conn,real:baseCol.clone(),base:baseCol.clone()};
+  o.userData={id,name,part,partRo:part&&PART_RO[part],side:sideOf(name),layer,conn,real:baseCol.clone(),base:baseCol.clone()};
   o.material.polygonOffset=true; o.material.polygonOffsetFactor=layer*1.5; o.material.polygonOffsetUnits=layer*6+(conn?3:0);
   b.muscles.push(o); b.byId[id].push(o);
+}
+// minden csont saját anyagot kap, hogy egyenként kiemelhető legyen
+function addBone(b,o,rawName,mat){
+  const name=rawName.toLowerCase(), r=window.boneMatch(base(name));
+  o.material=mat.clone();
+  o.userData={bone:true,id:r?r[0]:null,name,part:r?r[1]:null,partRo:r?r[2]:null,side:sideOf(name),base:o.material.color.clone()};
+  b.bones.push(o); if(r)b.bById[r[0]].push(o);
 }
 function buildReal([A,S]){
   const b=newBody('real',root);
   const boneMat=new THREE.MeshPhysicalMaterial({color:0xe8dcc2,roughness:.6,clearcoat:.1,metalness:0,envMapIntensity:.5});
-  S.scene.traverse(o=>{if(o.isMesh){denorm(o.geometry);o.material=boneMat;b.bones.push(o);}});
+  S.scene.traverse(o=>{if(o.isMesh){denorm(o.geometry);addBone(b,o,o.name.replace(/_/g,' '),boneMat);}});
   A.scene.traverse(o=>{if(o.isMesh)denorm(o.geometry);});
   root.add(S.scene); root.add(A.scene); root.updateMatrixWorld(true);
   A.scene.traverse(o=>{
@@ -413,7 +531,7 @@ function buildAtlas([G]){
   g.add(G.scene); g.updateMatrixWorld(true);
   G.scene.traverse(o=>{
     if(!o.isMesh)return; const ex=o.userData||{}; denorm(o.geometry);
-    if(ex.layer==='skeleton'){o.material=boneMat;b.bones.push(o);return;}
+    if(ex.layer==='skeleton'){addBone(b,o,ex.name||o.name.replace(/_/g,' '),boneMat);return;}
     const name=(ex.name||o.name.replace(/_/g,' ')).toLowerCase();
     const r=RULES.find(r=>r[0].test(base(name))); if(!r){o.visible=false;return;}
     const id=r[1], conn=CONN.test(name)||!!MUS[id].conn;
@@ -434,8 +552,15 @@ function finishBody(b,src){
     const p0=new THREE.Vector3().applyMatrix4(inv), p1=d.clone().applyMatrix4(inv);
     m.userData.dir=p1.clone().sub(p0).normalize(); m.userData.unit=p1.sub(p0).length(); m.userData.pos0=m.position.clone();
   });
-  b.count=`${Object.values(b.byId).filter(a=>a.length).length} izom és csoport, ${b.muscles.length} darab`;
+  b.bones.forEach(m=>{m.userData.center=new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3());});
+  b.nM=Object.values(b.byId).filter(a=>a.length).length;
+  b.nB=Object.values(b.bById).filter(a=>a.length).length;
+  b.nBp=Object.values(b.bById).reduce((s,a)=>s+a.length,0);
   return b;
+}
+function countTxt(){
+  const b=BODIES[activeKind]; if(!b)return '';
+  return isBone()?t('countBone',b.nB,b.nBp):t('countMus',b.nM,b.muscles.length);
 }
 const BUILD={atlas:buildAtlas,real:buildReal};
 let activeKind=null, loadingKind=null;
@@ -445,19 +570,20 @@ function useBody(kind){
     Object.values(BODIES).forEach(x=>x.group.visible=x===b);
     muscles.length=0; muscles.push(...b.muscles); bones.length=0; bones.push(...b.bones);
     Object.keys(byId).forEach(k=>byId[k]=b.byId[k]);
+    Object.keys(bById).forEach(k=>bById[k]=b.bById[k]);
     Object.keys(sideCache).forEach(k=>delete sideCache[k]);
     activeKind=kind; state.look=kind; state.hover=null;
     VIEWS.y=b.ctr.y; VIEWS.z=b.ctr.z;
     if(!state.camInit){state.camInit=1;controls.target.set(0,b.ctr.y,0);camera.position.set(1.0,b.ctr.y+0.12,3.6);controls.update();}
-    $('count').textContent=b.count;
+    $('count').textContent=countTxt();
     setLook(kind); renderList();
-    if(state.mode==='quiz')nextQ(); else select(state.sel&&byId[state.sel].length?state.sel:'bic');
+    if(state.mode==='quiz')nextQ(); else select(state.sel&&BY()[state.sel]&&BY()[state.sel].length?state.sel:defSel());
   };
   document.querySelectorAll('#look button').forEach(x=>x.classList.toggle('on',x.dataset.look===kind));
   if(BODIES[kind])return go(BODIES[kind]);
   loadingKind=kind; $('loading').hidden=false; $('loadbar').style.width='0%'; $('loadtxt').textContent='0%';
   loadFiles(kind).then(r=>{BODIES[kind]=BUILD[kind](r); loadingKind=null; $('loading').hidden=true; go(BODIES[kind]);})
-   .catch(err=>{loadingKind=null;$('loading').innerHTML='<div>A 3D modellt nem sikerült betölteni.</div><div style="font-size:12px">Frissítsd az oldalt. Ha újra előjön, a böngésződ valószínűleg nem támogatja a WebGL-t.</div>';console.error(err);});
+   .catch(err=>{loadingKind=null;$('loading').innerHTML=`<div>${t('loadFail')}</div><div style="font-size:12px">${t('loadFail2')}</div>`;console.error(err);});
 }
 
 /* ---------- Láthatóság és kiemelés ---------- */
@@ -467,12 +593,19 @@ function isVisible(m){
   if(state.hidden.has(u.id)) return false;
   return u.layer>=state.peel;
 }
-const WHITE=new THREE.Color(1,1,1);
+function boneVisible(m){
+  const u=m.userData;
+  if(state.solo) return u.id===state.solo;
+  return !state.hidden.has(u.id);
+}
+const WHITE=new THREE.Color(1,1,1), BLACK=new THREE.Color(0,0,0);
 function accent(){return new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()||'#0b7a83');}
 function applyAll(){
-  const acc=accent();
+  const acc=accent(), boneMode=isBone();
   muscles.forEach(m=>{
-    const u=m.userData, vis=isVisible(m), mat=m.material;
+    const u=m.userData, mat=m.material;
+    if(boneMode){m.visible=false;u.pick=false;return;}
+    const vis=isVisible(m);
     const ghost=!vis&&state.ghost&&!state.solo&&!state.hidden.has(u.id)&&u.layer<state.peel;
     m.visible=vis||ghost; u.pick=vis;
     if(mat.transparent!==ghost){mat.transparent=ghost;mat.needsUpdate=true;}
@@ -482,22 +615,35 @@ function applyAll(){
     mat.emissive.copy(sel?acc:new THREE.Color(0)); mat.emissiveIntensity=sel?(u.atlas?(state.selMesh===m?.55:.4):(state.selMesh===m?.32:.14)):0;
     if(hv&&u.atlas){mat.emissive.set(0xfff0e6); mat.emissiveIntensity=.14;}
   });
-  bones.forEach(b=>{b.visible=state.skel;});
-  if(bones[0]){const bm=bones[0].material;const t=state.skelOp<1;if(bm.transparent!==t){bm.transparent=t;bm.needsUpdate=true;}bm.opacity=state.skelOp;bm.depthWrite=!t;}
+  bones.forEach(m=>{
+    const u=m.userData, mat=m.material;
+    if(!boneMode){
+      // izom-nézetben a csontváz csak háttér: nem kattintható, átlátszósága állítható
+      m.visible=state.skel; u.pick=false;
+      const tr=state.skelOp<1; if(mat.transparent!==tr){mat.transparent=tr;mat.needsUpdate=true;}
+      mat.opacity=state.skelOp; mat.depthWrite=!tr;
+      mat.color.copy(u.base); mat.emissive.copy(BLACK); mat.emissiveIntensity=0;
+      return;
+    }
+    const vis=boneVisible(m); m.visible=vis; u.pick=vis&&!!u.id;
+    if(mat.transparent){mat.transparent=false;mat.needsUpdate=true;}
+    mat.opacity=1; mat.depthWrite=true;
+    const sel=!!u.id&&state.sel===u.id, hv=!!u.id&&state.hover===u.id&&!sel;
+    mat.color.copy(u.base); if(sel)mat.color.lerp(acc,.85); if(hv)mat.color.lerp(acc,.25);
+    mat.emissive.copy(sel?acc:BLACK); mat.emissiveIntensity=sel?(state.selMesh===m?.45:.25):0;
+  });
   const k=state.explode/100*.09;
   muscles.forEach(m=>{const u=m.userData;if(u.dir)m.position.copy(u.pos0).addScaledVector(u.dir,k*u.unit*(1+(3-u.layer)*0.8));});
   document.querySelectorAll('#peel button').forEach(b=>b.classList.toggle('on',+b.dataset.p===state.peel));
-  $('peeldesc').textContent=state.solo?'Csak a kiválasztott izom látszik. A „Mind mutatása” gombbal hozod vissza a többit.':PEEL_TXT[state.peel];
+  $('peeldesc').textContent=state.solo?t('soloTxt'):t('peel')[state.peel];
   $('resetall').disabled=!state.hidden.size&&!state.solo;
 }
-function minLayer(id){return Math.min(...byId[id].map(m=>m.userData.layer));}
-const LOOK_TXT={atlas:'Tankönyvi 3D atlasz: narancsvörös, fényes izmok világos rostcsíkokkal, fehér inakkal. Kitisztított modell, karok kissé eltárva.',
-  real:'Az eredeti MRI-alapú modell valódi izomszínekkel, minden izom kicsit más árnyalatú.'};
+function minLayer(id){return isBone()?0:Math.min(...byId[id].map(m=>m.userData.layer));}
 function setLook(l){
   const at=l==='atlas';
   renderer.toneMappingExposure=at?1.05:1.0; key.intensity=at?2.1:1.7; hemi.intensity=at?.5:.25; rim.intensity=at?1.0:1.1;
   key.position.set(at?1.2:1.6,3.2,at?3:2.4);
-  $('lookdesc').textContent=LOOK_TXT[l];
+  $('lookdesc').textContent=t('look_'+l);
   applyAll();
 }
 document.querySelectorAll('#look button').forEach(b=>b.onclick=()=>useBody(b.dataset.look));
@@ -514,23 +660,26 @@ function goView(v,force){
 const SIDES={front:[0,0,1],back:[0,0,-1],left:[1,0,0],right:[-1,0,0]};
 const sideCache={};
 function bestSide(id){
-  const key=id+':'+state.peel; if(sideCache[key])return sideCache[key];
-  const L=Math.min(state.peel,minLayer(id)), cand=muscles.filter(m=>m.userData.layer>=L&&!state.hidden.has(m.userData.id)).concat(bones), rc=new THREE.Raycaster();
+  const key=state.sys+':'+id+':'+state.peel; if(sideCache[key])return sideCache[key];
+  const rc=new THREE.Raycaster();
+  let cand;
+  if(isBone()) cand=bones.filter(m=>!state.hidden.has(m.userData.id));
+  else{const ml=Math.min(state.peel,minLayer(id)); cand=muscles.filter(m=>m.userData.layer>=ml&&!state.hidden.has(m.userData.id)).concat(bones);}
   let best='front',bs=-1;
   for(const [name,d] of Object.entries(SIDES)){
     let sc=0; const dv=new THREE.Vector3(...d);
-    byId[id].forEach(m=>{const c=m.userData.center;
+    BY()[id].forEach(m=>{const c=m.userData.center;
       for(const off of [[0,0],[0,.03],[0,-.03],[.015,0],[-.015,0]]){
         const o=c.clone().add(new THREE.Vector3(off[0]*(d[2]?1:0),off[1],off[0]*(d[0]?1:0))).addScaledVector(dv,3);
         rc.set(o,dv.clone().negate()); const h=rc.intersectObjects(cand,false)[0];
-        if(h&&h.object.userData.id===id)sc++;}});
+        if(h&&h.object.userData.id===id&&ofSys(h.object))sc++;}});
     if(name==='front'||name==='back')sc*=1.15;
     if(sc>bs){bs=sc;best=name;}
   }
   return sideCache[key]=best;
 }
 function focusOn(id){
-  const ms=byId[id].filter(m=>m.visible); if(!ms.length)return;
+  const ms=BY()[id].filter(m=>m.visible); if(!ms.length)return;
   const box=new THREE.Box3(); ms.forEach(m=>box.expandByObject(m));
   const c=box.getCenter(new THREE.Vector3()), size=box.getSize(new THREE.Vector3()).length();
   const sd=SIDES[bestSide(id)], out=new THREE.Vector3(sd[0]+c.x*.3*(sd[2]?1:0),0.1,sd[2]).normalize();
@@ -542,37 +691,42 @@ function focusOn(id){
 function select(id,mesh){state.sel=id; state.selMesh=mesh||null; applyAll(); renderSide(); markList();}
 function renderSide(){state.mode==='quiz'?renderQuiz():renderCard();}
 function infoHTML(d){
-  return `<div class="sect"><p class="lab">Mit csinál?</p><p>${d.fn}</p></div>
-   ${d.o?`<div class="sect"><p class="lab">Hol tapad?</p><dl class="oi"><dt>Eredés</dt><dd>${d.o}</dd><dt>Tapadás</dt><dd>${d.i}</dd></dl></div>`:''}
-   ${d.fact?`<div class="sect"><p class="lab">Jó tudni</p><p>${d.fact}</p></div>`:''}`;
+  const fact=L(d,'fact');
+  const factHTML=fact?`<div class="sect"><p class="lab">${t('good')}</p><p>${fact}</p></div>`:'';
+  if(isBone()) return `<div class="sect"><p class="lab">${t('boneWhat')}</p><p>${L(d,'fn')}</p></div>
+   ${d.art?`<div class="sect"><p class="lab">${t('boneArt')}</p><p>${L(d,'art')}</p></div>`:''}${factHTML}`;
+  return `<div class="sect"><p class="lab">${t('what')}</p><p>${L(d,'fn')}</p></div>
+   ${d.o?`<div class="sect"><p class="lab">${t('where')}</p><dl class="oi"><dt>${t('origin')}</dt><dd>${L(d,'o')}</dd><dt>${t('insertion')}</dt><dd>${L(d,'i')}</dd></dl></div>`:''}${factHTML}`;
 }
 function renderCard(){
-  const el=$('card'), d=MUS[state.sel];
-  if(!d){el.innerHTML='<h2>Válassz egy izmot</h2><p style="color:var(--muted)">Kattints a testen egy izomra, vagy válaszd ki a bal oldali listából.</p>';return;}
+  const el=$('card'), d=DATA()[state.sel], bone=isBone();
+  if(!d){el.innerHTML=`<h2>${t(bone?'pickBone':'pickMus')}</h2><p style="color:var(--muted)">${t(bone?'pickBoneP':'pickMusP')}</p>`;return;}
   const u=state.selMesh&&state.selMesh.userData;
-  const layerTxt=['felszíni réteg','2. réteg','3. réteg','legmélyebb réteg'][minLayer(d.id)];
-  el.innerHTML=`<h2>${d.hu}</h2><div class="latin">${d.la}</div>
-   ${u?`<div class="part">Erre kattintottál: <b>${u.part||d.hu.toLowerCase()}</b>${u.side?`, ${u.side} oldal`:''}<span class="latin">${u.name}</span></div>`:''}
-   <div class="tags"><span class="tag">${REG[d.reg]}</span><span class="tag">${layerTxt}</span>${d.conn?'<span class="tag">kötőszövet</span>':''}</div>
-   <div class="acts"><button class="btn" id="a-focus">Ráközelítés</button><button class="btn" id="a-solo">${state.solo?'Mind mutatása':'Csak ezt mutasd'}</button><button class="btn" id="a-hide">Levétel</button></div>
+  const tags=`<span class="tag">${regName(d.reg)}</span>`+(bone
+    ?`<span class="tag">${BKIND[d.kind][lang==='ro'?1:0]}</span>`
+    :`<span class="tag">${t('layers')[minLayer(d.id)]}</span>${d.conn?`<span class="tag">${t('conn')}</span>`:''}`);
+  el.innerHTML=`<h2>${L(d,'n')}</h2><div class="latin">${d.la}</div>
+   ${u?`<div class="part">${t('clicked')} <b>${partTxt(u)||L(d,'n').toLowerCase()}</b>${u.side?`, ${sideTxt(u)}`:''}<span class="latin">${u.name}</span></div>`:''}
+   <div class="tags">${tags}</div>
+   <div class="acts"><button class="btn" id="a-focus">${t('focus')}</button><button class="btn" id="a-solo">${state.solo?t('showAll'):t('solo')}</button><button class="btn" id="a-hide">${t('hide')}</button></div>
    ${infoHTML(d)}`;
   $('a-focus').onclick=()=>focusOn(d.id);
   $('a-solo').onclick=()=>{state.solo=state.solo?null:d.id;applyAll();renderCard();if(state.solo)focusOn(d.id);};
   $('a-hide').onclick=()=>{state.hidden.add(d.id);state.solo=null;select(null);};
 }
 function renderQuiz(){
-  const el=$('card'), q=MUS[state.q]; if(!q)return;
-  const fb=state.fb;
+  const el=$('card'), q=DATA()[state.q]; if(!q)return;
+  const fb=state.fb, qn=L(q,'n');
   el.innerHTML=`<div class="quiz">
-    <p class="ask">Keresd meg a testen, és kattints rá:</p>
-    <p class="target">${q.hu}</p>
-    <p class="where">${REG[q.reg]}</p>
-    ${fb?`<div class="fb ${fb.ok?'good':'bad'}"><strong>${fb.ok?'Helyes!':fb.skip?'Kihagytad.':'Nem talált.'}</strong>${fb.ok?'':fb.skip?`Kiemeltem, hol van a(z) ${q.hu.toLowerCase()}.`:`Erre kattintottál: ${MUS[fb.got].hu}. A helyeset kiemeltem.`}</div>`:''}
-    <div class="acts">${fb?'<button class="btn pri" id="q-next">Következő kérdés</button>':'<button class="btn" id="q-skip">Kihagyom</button>'}</div>
-    <div class="sect"><p class="score"><b>${state.score}</b> helyes ${state.tries} kérdésből</p>
+    <p class="ask">${t('qAsk')}</p>
+    <p class="target">${qn}</p>
+    <p class="where">${regName(q.reg)}</p>
+    ${fb?`<div class="fb ${fb.ok?'good':'bad'}"><strong>${fb.ok?t('qGood'):fb.skip?t('qSkipped'):t('qMiss')}</strong>${fb.ok?'':fb.skip?t('qShowSkip',qn.toLowerCase()):t('qShowMiss',L(DATA()[fb.got],'n'))}</div>`:''}
+    <div class="acts">${fb?`<button class="btn pri" id="q-next">${t('qNext')}</button>`:`<button class="btn" id="q-skip">${t('qSkip')}</button>`}</div>
+    <div class="sect"><p class="score">${t('qScore',state.score,state.tries)}</p>
       <div class="track" aria-hidden="true">${state.hist.map(h=>`<i class="${h?'g':'b'}"></i>`).join('')}${'<i></i>'.repeat(Math.max(0,10-state.hist.length))}</div></div>
     ${fb?infoHTML(q):''}
-    <div class="acts"><button class="btn" id="q-exit">Kilépés a kvízből</button></div></div>`;
+    <div class="acts"><button class="btn" id="q-exit">${t('qExit')}</button></div></div>`;
   if($('q-next'))$('q-next').onclick=nextQ;
   if($('q-skip'))$('q-skip').onclick=()=>{if(state.locked)return;finish(false,null,true);};
   $('q-exit').onclick=()=>setMode('explore');
@@ -582,22 +736,25 @@ function renderQuiz(){
 const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
 function renderList(){
   const q=norm($('search').value.trim()); const wrap=$('list'); wrap.innerHTML='';
-  window.REGIONS.forEach(([rk,rn])=>{
-    const items=Object.values(MUS).filter(d=>d.reg===rk&&byId[d.id].length&&(!q||norm(d.hu+' '+d.la+' '+byId[d.id].map(m=>(m.userData.part||'')+' '+m.userData.name).join(' ')).includes(q)));
+  const by=BY();
+  // mindkét nyelven és latinul is lehet keresni, a részek nevére is
+  const hay=d=>norm([d.hu,d.ro&&d.ro.n,d.la].concat(by[d.id].map(m=>[m.userData.part,m.userData.partRo,m.userData.name].join(' '))).join(' '));
+  (isBone()?window.BONE_REGIONS:window.REGIONS).forEach(([rk])=>{
+    const items=Object.values(DATA()).filter(d=>d.reg===rk&&by[d.id].length&&(!q||hay(d).includes(q)));
     if(!items.length)return;
     const sec=document.createElement('div'); sec.className='reg';
-    sec.innerHTML=`<h3><span>${rn}</span><span>${items.length}</span></h3>`;
+    sec.innerHTML=`<h3><span>${regName(rk)}</span><span>${items.length}</span></h3>`;
     const ul=document.createElement('ul'); ul.className='list';
     items.forEach(d=>{
       const li=document.createElement('li'),b=document.createElement('button'); b.dataset.id=d.id;
-      b.innerHTML=`<span>${d.hu}</span><span class="latin">${d.la}</span>`;
+      b.innerHTML=`<span>${L(d,'n')}</span><span class="latin">${d.la}</span>`;
       b.onclick=()=>{if(state.mode==='quiz')return; state.hidden.delete(d.id);
-        const L=minLayer(d.id); if(L<state.peel&&!state.solo)state.peel=L; select(d.id); focusOn(d.id);};
+        const ml=minLayer(d.id); if(ml<state.peel&&!state.solo)state.peel=ml; select(d.id); focusOn(d.id);};
       li.appendChild(b); ul.appendChild(li);
     });
     sec.appendChild(ul); wrap.appendChild(sec);
   });
-  if(!wrap.children.length)wrap.innerHTML='<p style="color:var(--muted);margin:8px 0">Nincs ilyen nevű izom. Próbáld a latin nevével.</p>';
+  if(!wrap.children.length)wrap.innerHTML=`<p style="color:var(--muted);margin:8px 0">${t(isBone()?'noMatchBone':'noMatchMus')}</p>`;
   markList();
 }
 function markList(){document.querySelectorAll('#list button').forEach(b=>{b.classList.toggle('on',b.dataset.id===state.sel);b.classList.toggle('off',state.hidden.has(b.dataset.id));});}
@@ -614,9 +771,12 @@ $('resetall').onclick=()=>{state.hidden.clear();state.solo=null;applyAll();markL
 
 /* ---------- Kvíz ---------- */
 let order=[];
-const QUIZ=Object.values(MUS).filter(d=>d.full).map(d=>d.id);
+// kvízkérdés csak olyan lehet, ami a betöltött modellben megvan
+const quizPool=()=>Object.values(DATA()).filter(d=>d.full&&BY()[d.id].length).map(d=>d.id);
 function nextQ(){
-  if(!order.length)order=QUIZ.slice().sort(()=>Math.random()-.5);
+  if(!order.length)order=quizPool().sort(()=>Math.random()-.5);
+  while(order.length&&!BY()[order[order.length-1]].length)order.pop();
+  if(!order.length)return;
   state.q=order.pop(); state.fb=null; state.locked=false; state.sel=null; state.selMesh=null;
   state.peel=minLayer(state.q); state.hidden.clear(); state.solo=null; applyAll();
   goView(bestSide(state.q),3.6); renderQuiz();
@@ -630,10 +790,47 @@ function setMode(m){
   $('mode-explore').classList.toggle('on',m==='explore'); $('mode-quiz').classList.toggle('on',m==='quiz');
   document.querySelector('.left').style.opacity=m==='quiz'?.55:1;
   if(m==='quiz'){state.score=0;state.tries=0;state.hist=[];order=[];nextQ();}
-  else{state.peel=0;state.fb=null;applyAll();select('bic');}
+  else{state.peel=0;state.fb=null;applyAll();select(defSel());}
 }
 $('mode-explore').onclick=()=>{if(state.mode!=='explore')setMode('explore');};
 $('mode-quiz').onclick=()=>{if(state.mode!=='quiz')setMode('quiz');};
+
+/* ---------- Izmok vagy csontok ---------- */
+function setSys(s){
+  if(state.sys===s)return;
+  state.sys=s; state.hidden.clear(); state.solo=null; state.hover=null; state.sel=null; state.selMesh=null; state.peel=0;
+  document.querySelectorAll('#sys button').forEach(x=>x.classList.toggle('on',x.dataset.sys===s));
+  ['sec-peel','sec-skel','sec-explode'].forEach(id=>$(id).hidden=s==='bone');
+  $('search').value=''; tip.hidden=true;
+  applySysText(); renderList();
+  if(state.mode==='quiz')setMode('quiz'); else select(defSel());
+}
+document.querySelectorAll('#sys button').forEach(b=>b.onclick=()=>setSys(b.dataset.sys));
+
+/* ---------- Nyelvváltás ---------- */
+function applySysText(){
+  const bone=isBone();
+  $('listlab').textContent=t(bone?'listBone':'listMus');
+  $('search').placeholder=t('search');
+  $('hint').textContent=t(bone?'hintBone':'hintMus');
+  $('resetall').textContent=t(bone?'resetBone':'resetMus');
+  $('count').textContent=countTxt();
+}
+function applyLang(){
+  document.documentElement.lang=lang; document.title=t('title');
+  document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));
+  document.querySelectorAll('[data-th]').forEach(e=>e.innerHTML=t(e.dataset.th));
+  document.querySelectorAll('[data-ta]').forEach(e=>e.setAttribute('aria-label',t(e.dataset.ta)));
+  document.querySelectorAll('#lang button').forEach(b=>b.classList.toggle('on',b.dataset.lang===lang));
+  if(activeKind)$('lookdesc').textContent=t('look_'+activeKind);
+  applySysText();
+}
+function setLang(l){
+  if(l===lang)return; lang=l;
+  try{localStorage.setItem(LANG_KEY,l);}catch(e){}
+  applyLang(); renderList(); applyAll(); renderSide();
+}
+document.querySelectorAll('#lang button').forEach(b=>b.onclick=()=>setLang(b.dataset.lang));
 
 /* ---------- Egér ---------- */
 const ray=new THREE.Raycaster(),ptr=new THREE.Vector2(),tip=$('tip');
@@ -641,7 +838,9 @@ function pick(e){
   const r=renderer.domElement.getBoundingClientRect();
   ptr.set(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1);
   ray.setFromCamera(ptr,camera);
-  const cand=muscles.filter(m=>m.userData.pick); if(state.skel&&state.skelOp>=.6)cand.push(...bones);
+  // csont-nézetben a nem azonosított részek (fül, szem, orrporc) is takarnak, csak nem kattinthatók
+  const cand=isBone()?bones.filter(m=>m.visible):muscles.filter(m=>m.userData.pick);
+  if(!isBone()&&state.skel&&state.skelOp>=.6)cand.push(...bones);
   // az átlátszóvá tett ínhüvelyen (külső ferde hasizom fehér része) átnézünk, ahogy a képen is
   const hit=ray.intersectObjects(cand,false).find(h=>{
     if(h.object.userData.midClip){const lp=h.object.worldToLocal(h.point.clone()).multiplyScalar(h.object.userData.uscale);if(Math.abs(lp.x)<.08&&lp.z>.05)return false;}
@@ -650,7 +849,7 @@ function pick(e){
     const i=h.face.a, r=c.getX(i), g=c.getY(i), bl=c.getZ(i), mx=Math.max(r,g,bl), mn=Math.min(r,g,bl);
     return !(mx>0&&mn/mx>.45);
   });
-  return hit&&hit.object.userData.id?hit.object:null;
+  return hit&&hit.object.userData.id&&ofSys(hit.object)?hit.object:null;
 }
 let down=null,lastMove=0;
 renderer.domElement.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY};$('hint').classList.add('gone');});
@@ -661,7 +860,7 @@ renderer.domElement.addEventListener('pointermove',e=>{
   if(id!==state.hover){state.hover=id;applyAll();}
   renderer.domElement.style.cursor=id?'pointer':'grab';
   if(m&&state.mode!=='quiz'){const r=stage.getBoundingClientRect();tip.hidden=false;
-    tip.textContent=MUS[id].hu+(m.userData.part?', '+m.userData.part:'');tip.style.left=(e.clientX-r.left)+'px';tip.style.top=(e.clientY-r.top)+'px';}
+    const pt=partTxt(m.userData); tip.textContent=L(DATA()[id],'n')+(pt?', '+pt:'');tip.style.left=(e.clientX-r.left)+'px';tip.style.top=(e.clientY-r.top)+'px';}
   else tip.hidden=true;
 });
 renderer.domElement.addEventListener('pointerleave',()=>{tip.hidden=true;if(state.hover){state.hover=null;applyAll();}});
@@ -688,6 +887,7 @@ function loop(now){
   controls.update(); renderer.render(scene,camera); requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+applyLang();
 useBody('atlas');
 })();
 </script>
