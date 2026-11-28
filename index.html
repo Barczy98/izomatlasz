@@ -79,13 +79,22 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .btn:disabled{opacity:.4;cursor:default;border-color:var(--line)}
 .btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .search{width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
-.reg{margin-top:14px}
-.reg h3{font-size:12px;font-weight:700;margin:0 0 2px;color:var(--muted);display:flex;justify-content:space-between}
-.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
-.list button{width:100%;text-align:left;border:0;background:transparent;padding:6px 8px;border-radius:6px;cursor:pointer;display:flex;flex-direction:column;line-height:1.3}
-.list button:hover{background:var(--bg)}
-.list button.on{background:var(--accent-soft)}
-.list button.off span:first-child{text-decoration:line-through;color:var(--muted)}
+.reg{margin-top:6px}
+.reghead{width:100%;display:flex;align-items:center;gap:10px;border:0;background:transparent;padding:8px 6px;border-radius:6px;cursor:pointer;font-size:12px;font-weight:700;color:var(--muted);text-align:left}
+.reghead:hover{background:var(--bg);color:var(--ink)}
+.reghead .n{margin-left:auto;font-weight:600;font-variant-numeric:tabular-nums}
+.chev{flex:none;width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .15s}
+.reg.open>.reghead .chev,.item.open>.row .exp .chev{transform:rotate(45deg)}
+.list{list-style:none;margin:0 0 6px;padding:0;display:flex;flex-direction:column}
+.list .row{display:flex;gap:2px}
+.list .it{flex:1;min-width:0;text-align:left;border:0;background:transparent;padding:6px 8px;border-radius:6px;cursor:pointer;display:flex;flex-direction:column;line-height:1.3}
+.list .exp{flex:none;border:0;background:transparent;border-radius:6px;cursor:pointer;padding:0 10px;display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.list .it:hover,.list .exp:hover,.list .pt:hover{background:var(--bg)}
+.list .it.on{background:var(--accent-soft)}
+.list .it.off span:first-child{text-decoration:line-through;color:var(--muted)}
+.parts{list-style:none;margin:2px 0 6px 16px;padding:0 0 0 8px;border-left:1px solid var(--line);display:flex;flex-direction:column}
+.list .pt{width:100%;text-align:left;border:0;background:transparent;padding:4px 8px;border-radius:6px;cursor:pointer;font-size:13px;line-height:1.35;color:var(--muted)}
+.list .pt.on{background:var(--accent-soft);color:var(--ink);font-weight:600}
 .list .latin{font-size:13px;color:var(--muted)}
 
 .stage{position:relative;min-height:0;background:radial-gradient(ellipse 70% 80% at 50% 42%,var(--stage1),var(--stage2))}
@@ -276,7 +285,7 @@ const T={
   layers:['felszíni réteg','2. réteg','3. réteg','legmélyebb réteg'], conn:'kötőszövet',
   pickMus:'Válassz egy izmot', pickMusP:'Kattints a testen egy izomra, vagy válaszd ki a bal oldali listából.',
   pickBone:'Válassz egy csontot', pickBoneP:'Kattints a testen egy csontra, vagy válaszd ki a bal oldali listából.',
-  clicked:'Erre kattintottál:', sideL:'bal oldal', sideR:'jobb oldal',
+  clicked:'Erre kattintottál:', chosen:'Kiválasztott rész:', partsAria:'Részek mutatása', sideL:'bal oldal', sideR:'jobb oldal',
   focus:'Ráközelítés', solo:'Csak ezt mutasd', showAll:'Mind mutatása', hide:'Levétel',
   what:'Mit csinál?', where:'Hol tapad?', origin:'Eredés', insertion:'Tapadás', good:'Jó tudni',
   boneWhat:'Mi a szerepe?', boneArt:'Mivel ízesül?',
@@ -312,7 +321,7 @@ const T={
   layers:['strat superficial','stratul 2','stratul 3','stratul cel mai profund'], conn:'țesut conjunctiv',
   pickMus:'Alege un mușchi', pickMusP:'Dă clic pe un mușchi pe corp sau alege-l din lista din stânga.',
   pickBone:'Alege un os', pickBoneP:'Dă clic pe un os pe corp sau alege-l din lista din stânga.',
-  clicked:'Ai dat clic pe:', sideL:'partea stângă', sideR:'partea dreaptă',
+  clicked:'Ai dat clic pe:', chosen:'Partea aleasă:', partsAria:'Arată părțile', sideL:'partea stângă', sideR:'partea dreaptă',
   focus:'Apropie', solo:'Arată doar acesta', showAll:'Arată tot', hide:'Ascunde',
   what:'Ce face?', where:'Unde se prinde?', origin:'Origine', insertion:'Inserție', good:'Bine de știut',
   boneWhat:'Ce rol are?', boneArt:'Cu ce se articulează?',
@@ -418,7 +427,8 @@ const CONN=/tendon|ligament|membrane|retinaculum|fascia|tract|cartilage/;
 const byId={}; Object.keys(MUS).forEach(k=>{MUS[k].id=k;byId[k]=[];});
 const bById={}; Object.keys(BONES).forEach(k=>{BONES[k].id=k;bById[k]=[];});
 const muscles=[], bones=[];
-const state={sys:'mus',peel:0,ghost:true,skel:true,skelOp:1,explode:0,sel:null,selMesh:null,hover:null,hidden:new Set(),solo:null,
+const state={sys:'mus',peel:0,ghost:true,skel:true,skelOp:1,explode:0,sel:null,selMesh:null,selPart:null,hover:null,hoverMesh:null,
+  hidden:new Set(),solo:null,openReg:new Set(),openItem:new Set(),
   mode:'explore',q:null,score:0,tries:0,hist:[],locked:false,fb:null};
 // az éppen nézett rendszer (izmok vagy csontok) adatai
 const isBone=()=>state.sys==='bone';
@@ -463,7 +473,7 @@ function newBody(kind,group){const b={kind,group,muscles:[],bones:[],byId:{},bBy
 const sideOf=name=>/\bleft\b/i.test(name)?'L':/\bright\b/i.test(name)?'R':null;
 function addMuscle(b,o,name,id,part,layer,conn,material,baseCol){
   o.material=material;
-  o.userData={id,name,part,partRo:part&&PART_RO[part],side:sideOf(name),layer,conn,real:baseCol.clone(),base:baseCol.clone()};
+  o.userData={id,name,part,partRo:part&&PART_RO[part],ord:part?RULES.findIndex(x=>x[2]===part):0,side:sideOf(name),layer,conn,real:baseCol.clone(),base:baseCol.clone()};
   o.material.polygonOffset=true; o.material.polygonOffsetFactor=layer*1.5; o.material.polygonOffsetUnits=layer*6+(conn?3:0);
   b.muscles.push(o); b.byId[id].push(o);
 }
@@ -471,7 +481,7 @@ function addMuscle(b,o,name,id,part,layer,conn,material,baseCol){
 function addBone(b,o,rawName,mat){
   const name=rawName.toLowerCase(), r=window.boneMatch(base(name));
   o.material=mat.clone();
-  o.userData={bone:true,id:r?r[0]:null,name,part:r?r[1]:null,partRo:r?r[2]:null,side:sideOf(name),base:o.material.color.clone()};
+  o.userData={bone:true,id:r?r[0]:null,name,part:r?r[1]:null,partRo:r?r[2]:null,ord:r?r[3]:0,side:sideOf(name),base:o.material.color.clone()};
   b.bones.push(o); if(r)b.bById[r[0]].push(o);
 }
 function buildReal([A,S]){
@@ -572,7 +582,7 @@ function useBody(kind){
     Object.keys(byId).forEach(k=>byId[k]=b.byId[k]);
     Object.keys(bById).forEach(k=>bById[k]=b.bById[k]);
     Object.keys(sideCache).forEach(k=>delete sideCache[k]);
-    activeKind=kind; state.look=kind; state.hover=null;
+    activeKind=kind; state.look=kind; state.hover=null; state.hoverMesh=null;
     VIEWS.y=b.ctr.y; VIEWS.z=b.ctr.z;
     if(!state.camInit){state.camInit=1;controls.target.set(0,b.ctr.y,0);camera.position.set(1.0,b.ctr.y+0.12,3.6);controls.update();}
     $('count').textContent=countTxt();
@@ -598,7 +608,9 @@ function boneVisible(m){
   if(state.solo) return u.id===state.solo;
   return !state.hidden.has(u.id);
 }
-const WHITE=new THREE.Color(1,1,1), BLACK=new THREE.Color(0,0,0);
+const WHITE=new THREE.Color(1,1,1), BLACK=new THREE.Color(0,0,0), HOVER=new THREE.Color('#1f6fe0');
+// a kiválasztott csoporton belül erősebben látszik, amire kattintottál vagy amit a listában kiválasztottál
+const strongSel=m=>state.selMesh===m||(!!state.selPart&&m.userData.part===state.selPart);
 function accent(){return new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()||'#0b7a83');}
 function applyAll(){
   const acc=accent(), boneMode=isBone();
@@ -612,7 +624,7 @@ function applyAll(){
     mat.opacity=ghost?.06:1; mat.depthWrite=!ghost;
     const sel=state.sel===u.id, hv=state.hover===u.id&&!sel;
     mat.color.copy(u.base); if(sel)mat.color.lerp(acc,u.atlas?.85:.7); if(hv)mat.color.lerp(WHITE,.22);
-    mat.emissive.copy(sel?acc:new THREE.Color(0)); mat.emissiveIntensity=sel?(u.atlas?(state.selMesh===m?.55:.4):(state.selMesh===m?.32:.14)):0;
+    mat.emissive.copy(sel?acc:new THREE.Color(0)); mat.emissiveIntensity=sel?(u.atlas?(strongSel(m)?.55:.4):(strongSel(m)?.32:.14)):0;
     if(hv&&u.atlas){mat.emissive.set(0xfff0e6); mat.emissiveIntensity=.14;}
   });
   bones.forEach(m=>{
@@ -628,9 +640,13 @@ function applyAll(){
     const vis=boneVisible(m); m.visible=vis; u.pick=vis&&!!u.id;
     if(mat.transparent){mat.transparent=false;mat.needsUpdate=true;}
     mat.opacity=1; mat.depthWrite=true;
-    const sel=!!u.id&&state.sel===u.id, hv=!!u.id&&state.hover===u.id&&!sel;
-    mat.color.copy(u.base); if(sel)mat.color.lerp(acc,.85); if(hv)mat.color.lerp(acc,.25);
-    mat.emissive.copy(sel?acc:BLACK); mat.emissiveIntensity=sel?(state.selMesh===m?.45:.25):0;
+    const sel=!!u.id&&state.sel===u.id;
+    // ha egy részt (pl. a 3. bordát) választottál, az erős, a csoport többi tagja csak halvány
+    const partMode=!!(state.selPart||state.selMesh), strong=sel&&(!partMode||strongSel(m));
+    mat.color.copy(u.base); if(sel)mat.color.lerp(acc,strong?.9:.3);
+    mat.emissive.copy(sel?acc:BLACK); mat.emissiveIntensity=sel?(strong?.45:.06):0;
+    // az egér alatti csont kék, a kijelölésnél is erősebben
+    if(state.hoverMesh===m){mat.color.copy(HOVER); mat.emissive.copy(HOVER); mat.emissiveIntensity=.12;}
   });
   const k=state.explode/100*.09;
   muscles.forEach(m=>{const u=m.userData;if(u.dir)m.position.copy(u.pos0).addScaledVector(u.dir,k*u.unit*(1+(3-u.layer)*0.8));});
@@ -678,8 +694,8 @@ function bestSide(id){
   }
   return sideCache[key]=best;
 }
-function focusOn(id){
-  const ms=BY()[id].filter(m=>m.visible); if(!ms.length)return;
+function focusOn(id,part){
+  const ms=BY()[id].filter(m=>m.visible&&(!part||m.userData.part===part)); if(!ms.length)return;
   const box=new THREE.Box3(); ms.forEach(m=>box.expandByObject(m));
   const c=box.getCenter(new THREE.Vector3()), size=box.getSize(new THREE.Vector3()).length();
   const sd=SIDES[bestSide(id)], out=new THREE.Vector3(sd[0]+c.x*.3*(sd[2]?1:0),0.1,sd[2]).normalize();
@@ -688,7 +704,7 @@ function focusOn(id){
 }
 
 /* ---------- Jobb sáv: adatlap vagy kvíz ---------- */
-function select(id,mesh){state.sel=id; state.selMesh=mesh||null; applyAll(); renderSide(); markList();}
+function select(id,mesh,part){state.sel=id; state.selMesh=mesh||null; state.selPart=part||null; applyAll(); renderSide(); syncList();}
 function renderSide(){state.mode==='quiz'?renderQuiz():renderCard();}
 function infoHTML(d){
   const fact=L(d,'fact');
@@ -702,11 +718,18 @@ function renderCard(){
   const el=$('card'), d=DATA()[state.sel], bone=isBone();
   if(!d){el.innerHTML=`<h2>${t(bone?'pickBone':'pickMus')}</h2><p style="color:var(--muted)">${t(bone?'pickBoneP':'pickMusP')}</p>`;return;}
   const u=state.selMesh&&state.selMesh.userData;
+  let partHTML='';
+  if(u) partHTML=`<div class="part">${t('clicked')} <b>${partTxt(u)||L(d,'n').toLowerCase()}</b>${u.side?`, ${sideTxt(u)}`:''}<span class="latin">${u.name}</span></div>`;
+  else if(state.selPart){
+    const ms=BY()[d.id].filter(m=>m.userData.part===state.selPart), u0=ms[0]&&ms[0].userData;
+    const oneSide=new Set(ms.map(m=>m.userData.side)).size===1;
+    if(u0) partHTML=`<div class="part">${t('chosen')} <b>${partTxt(u0)}</b>${oneSide&&u0.side?`, ${sideTxt(u0)}`:''}</div>`;
+  }
   const tags=`<span class="tag">${regName(d.reg)}</span>`+(bone
     ?`<span class="tag">${BKIND[d.kind][lang==='ro'?1:0]}</span>`
     :`<span class="tag">${t('layers')[minLayer(d.id)]}</span>${d.conn?`<span class="tag">${t('conn')}</span>`:''}`);
   el.innerHTML=`<h2>${L(d,'n')}</h2><div class="latin">${d.la}</div>
-   ${u?`<div class="part">${t('clicked')} <b>${partTxt(u)||L(d,'n').toLowerCase()}</b>${u.side?`, ${sideTxt(u)}`:''}<span class="latin">${u.name}</span></div>`:''}
+   ${partHTML}
    <div class="tags">${tags}</div>
    <div class="acts"><button class="btn" id="a-focus">${t('focus')}</button><button class="btn" id="a-solo">${state.solo?t('showAll'):t('solo')}</button><button class="btn" id="a-hide">${t('hide')}</button></div>
    ${infoHTML(d)}`;
@@ -734,30 +757,81 @@ function renderQuiz(){
 
 /* ---------- Lista ---------- */
 const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+// a lista sorrendje és a csoportok kis részei (például 1–12. borda)
+function partsOf(id){
+  const mp=new Map();
+  BY()[id].forEach(m=>{const u=m.userData; if(u.part&&!mp.has(u.part))mp.set(u.part,{key:u.part,hu:u.part,ro:u.partRo||u.part,ord:u.ord||0});});
+  return [...mp.values()].sort((x,y)=>x.ord-y.ord||x.hu.localeCompare(y.hu,'hu',{numeric:true}));
+}
+function reveal(id){state.hidden.delete(id); const ml=minLayer(id); if(ml<state.peel&&!state.solo)state.peel=ml;}
 function renderList(){
   const q=norm($('search').value.trim()); const wrap=$('list'); wrap.innerHTML='';
   const by=BY();
   // mindkét nyelven és latinul is lehet keresni, a részek nevére is
-  const hay=d=>norm([d.hu,d.ro&&d.ro.n,d.la].concat(by[d.id].map(m=>[m.userData.part,m.userData.partRo,m.userData.name].join(' '))).join(' '));
+  const nameHay=d=>norm([d.hu,d.ro&&d.ro.n,d.la].join(' '));
+  const partHay=d=>norm(by[d.id].map(m=>[m.userData.part,m.userData.partRo,m.userData.name].join(' ')).join(' '));
   (isBone()?window.BONE_REGIONS:window.REGIONS).forEach(([rk])=>{
-    const items=Object.values(DATA()).filter(d=>d.reg===rk&&by[d.id].length&&(!q||hay(d).includes(q)));
+    const items=Object.values(DATA()).filter(d=>d.reg===rk&&by[d.id].length&&(!q||nameHay(d).includes(q)||partHay(d).includes(q)));
     if(!items.length)return;
-    const sec=document.createElement('div'); sec.className='reg';
-    sec.innerHTML=`<h3><span>${regName(rk)}</span><span>${items.length}</span></h3>`;
-    const ul=document.createElement('ul'); ul.className='list';
+    const open=!!q||state.openReg.has(rk);
+    const sec=document.createElement('div'); sec.className='reg'+(open?' open':''); sec.dataset.reg=rk;
+    const head=document.createElement('button'); head.className='reghead'; head.setAttribute('aria-expanded',open);
+    head.innerHTML=`<i class="chev" aria-hidden="true"></i><span>${regName(rk)}</span><span class="n">${items.length}</span>`;
+    head.onclick=()=>openReg(rk,!sec.classList.contains('open'));
+    const ul=document.createElement('ul'); ul.className='list'; ul.hidden=!open;
     items.forEach(d=>{
-      const li=document.createElement('li'),b=document.createElement('button'); b.dataset.id=d.id;
+      const li=document.createElement('li'); li.className='item'; li.dataset.id=d.id;
+      const row=document.createElement('div'); row.className='row';
+      const b=document.createElement('button'); b.className='it'; b.dataset.id=d.id;
       b.innerHTML=`<span>${L(d,'n')}</span><span class="latin">${d.la}</span>`;
-      b.onclick=()=>{if(state.mode==='quiz')return; state.hidden.delete(d.id);
-        const ml=minLayer(d.id); if(ml<state.peel&&!state.solo)state.peel=ml; select(d.id); focusOn(d.id);};
-      li.appendChild(b); ul.appendChild(li);
+      b.onclick=()=>{if(state.mode==='quiz')return; reveal(d.id); select(d.id); focusOn(d.id);};
+      row.appendChild(b); li.appendChild(row);
+      const parts=partsOf(d.id);
+      if(parts.length>1){
+        const itOpen=state.openItem.has(d.id)||(!!q&&!nameHay(d).includes(q));
+        if(itOpen)li.classList.add('open');
+        const ex=document.createElement('button'); ex.className='exp'; ex.setAttribute('aria-expanded',itOpen); ex.setAttribute('aria-label',t('partsAria'));
+        ex.innerHTML=`<span>${parts.length}</span><i class="chev" aria-hidden="true"></i>`;
+        ex.onclick=()=>openItem(d.id,!li.classList.contains('open'));
+        row.appendChild(ex);
+        const pu=document.createElement('ul'); pu.className='parts'; pu.hidden=!itOpen;
+        parts.forEach(p=>{
+          const pl=document.createElement('li'), pb=document.createElement('button');
+          pb.className='pt'; pb.dataset.id=d.id; pb.dataset.part=p.key; pb.textContent=lang==='ro'?p.ro:p.hu;
+          pb.onclick=()=>{if(state.mode==='quiz')return; reveal(d.id); select(d.id,null,p.key); focusOn(d.id,p.key);};
+          pl.appendChild(pb); pu.appendChild(pl);
+        });
+        li.appendChild(pu);
+      }
+      ul.appendChild(li);
     });
-    sec.appendChild(ul); wrap.appendChild(sec);
+    sec.append(head,ul); wrap.appendChild(sec);
   });
   if(!wrap.children.length)wrap.innerHTML=`<p style="color:var(--muted);margin:8px 0">${t(isBone()?'noMatchBone':'noMatchMus')}</p>`;
   markList();
 }
-function markList(){document.querySelectorAll('#list button').forEach(b=>{b.classList.toggle('on',b.dataset.id===state.sel);b.classList.toggle('off',state.hidden.has(b.dataset.id));});}
+function openReg(rk,on){
+  on?state.openReg.add(rk):state.openReg.delete(rk);
+  const sec=$('list').querySelector(`.reg[data-reg="${rk}"]`); if(!sec)return;
+  sec.classList.toggle('open',on); sec.querySelector('.list').hidden=!on; sec.querySelector('.reghead').setAttribute('aria-expanded',on);
+}
+function openItem(id,on){
+  on?state.openItem.add(id):state.openItem.delete(id);
+  const li=$('list').querySelector(`.item[data-id="${id}"]`), pu=li&&li.querySelector('.parts'); if(!pu)return;
+  li.classList.toggle('open',on); pu.hidden=!on; li.querySelector('.exp').setAttribute('aria-expanded',on);
+}
+const curPart=()=>state.selPart||(state.selMesh&&state.selMesh.userData.part)||null;
+function markList(){
+  document.querySelectorAll('#list .it').forEach(b=>{b.classList.toggle('on',b.dataset.id===state.sel);b.classList.toggle('off',state.hidden.has(b.dataset.id));});
+  const cp=curPart();
+  document.querySelectorAll('#list .pt').forEach(b=>b.classList.toggle('on',b.dataset.id===state.sel&&b.dataset.part===cp));
+}
+// a kiválasztott elem csoportja és része kinyílik a listában
+function syncList(){
+  const d=state.sel&&DATA()[state.sel];
+  if(d&&state.mode==='explore'){openReg(d.reg,true); if(curPart())openItem(d.id,true);}
+  markList();
+}
 $('search').addEventListener('input',renderList);
 
 /* ---------- Vezérlők ---------- */
@@ -777,13 +851,13 @@ function nextQ(){
   if(!order.length)order=quizPool().sort(()=>Math.random()-.5);
   while(order.length&&!BY()[order[order.length-1]].length)order.pop();
   if(!order.length)return;
-  state.q=order.pop(); state.fb=null; state.locked=false; state.sel=null; state.selMesh=null;
+  state.q=order.pop(); state.fb=null; state.locked=false; state.sel=null; state.selMesh=null; state.selPart=null;
   state.peel=minLayer(state.q); state.hidden.clear(); state.solo=null; applyAll();
   goView(bestSide(state.q),3.6); renderQuiz();
 }
 function finish(ok,got,skip){
   state.locked=true; state.tries++; if(ok)state.score++; state.hist.push(ok); if(state.hist.length>10)state.hist.shift();
-  state.fb={ok,got,skip}; state.sel=state.q; state.selMesh=null; applyAll(); if(!ok)focusOn(state.q); renderQuiz();
+  state.fb={ok,got,skip}; state.sel=state.q; state.selMesh=null; state.selPart=null; applyAll(); if(!ok)focusOn(state.q); renderQuiz();
 }
 function setMode(m){
   state.mode=m;
@@ -798,7 +872,8 @@ $('mode-quiz').onclick=()=>{if(state.mode!=='quiz')setMode('quiz');};
 /* ---------- Izmok vagy csontok ---------- */
 function setSys(s){
   if(state.sys===s)return;
-  state.sys=s; state.hidden.clear(); state.solo=null; state.hover=null; state.sel=null; state.selMesh=null; state.peel=0;
+  state.sys=s; state.hidden.clear(); state.solo=null; state.hover=null; state.hoverMesh=null; state.sel=null; state.selMesh=null; state.selPart=null; state.peel=0;
+  state.openReg.clear(); state.openItem.clear();
   document.querySelectorAll('#sys button').forEach(x=>x.classList.toggle('on',x.dataset.sys===s));
   ['sec-peel','sec-skel','sec-explode'].forEach(id=>$(id).hidden=s==='bone');
   $('search').value=''; tip.hidden=true;
@@ -857,13 +932,14 @@ renderer.domElement.addEventListener('pointermove',e=>{
   if(e.buttons||e.pointerType!=='mouse')return;
   const now=performance.now(); if(now-lastMove<40)return; lastMove=now;
   const m=pick(e), id=m?m.userData.id:null;
-  if(id!==state.hover){state.hover=id;applyAll();}
+  const hm=isBone()?m:null;
+  if(id!==state.hover||hm!==state.hoverMesh){state.hover=id;state.hoverMesh=hm;applyAll();}
   renderer.domElement.style.cursor=id?'pointer':'grab';
   if(m&&state.mode!=='quiz'){const r=stage.getBoundingClientRect();tip.hidden=false;
     const pt=partTxt(m.userData); tip.textContent=L(DATA()[id],'n')+(pt?', '+pt:'');tip.style.left=(e.clientX-r.left)+'px';tip.style.top=(e.clientY-r.top)+'px';}
   else tip.hidden=true;
 });
-renderer.domElement.addEventListener('pointerleave',()=>{tip.hidden=true;if(state.hover){state.hover=null;applyAll();}});
+renderer.domElement.addEventListener('pointerleave',()=>{tip.hidden=true;if(state.hover||state.hoverMesh){state.hover=null;state.hoverMesh=null;applyAll();}});
 renderer.domElement.addEventListener('pointerup',e=>{
   if(!down||Math.hypot(e.clientX-down.x,e.clientY-down.y)>5)return;
   const m=pick(e);
