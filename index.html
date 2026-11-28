@@ -909,6 +909,40 @@ document.querySelectorAll('#lang button').forEach(b=>b.onclick=()=>setLang(b.dat
 
 /* ---------- Egér ---------- */
 const ray=new THREE.Raycaster(),ptr=new THREE.Vector2(),tip=$('tip');
+
+/* Görgő: oda közelít, ahol az egér van, nem a nézet közepére.
+   Az egér alatti pont (a test felszínén, vagy ha ott nincs semmi, a forgáspont síkjában) helyben marad,
+   a kamera és a forgáspont is felé mozdul. A telefonos csippentés marad az OrbitControls dolga. */
+const wheelRay=new THREE.Raycaster(), wheelPlane=new THREE.Plane();
+let wheelAnchor=null, wheelLast=0, wheelXY=[0,0];
+function wheelPoint(e){
+  const r=renderer.domElement.getBoundingClientRect();
+  ptr.set(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1);
+  wheelRay.setFromCamera(ptr,camera);
+  const solid=muscles.concat(bones).filter(m=>m.visible&&(!m.material.transparent||m.material.opacity>.5));
+  const hit=wheelRay.intersectObjects(solid,false)[0];
+  if(hit)return hit.point.clone();
+  const n=camera.getWorldDirection(new THREE.Vector3());
+  wheelPlane.setFromNormalAndCoplanarPoint(n,controls.target);
+  return wheelRay.ray.intersectPlane(wheelPlane,new THREE.Vector3())||controls.target.clone();
+}
+stage.addEventListener('wheel',e=>{
+  if(e.target!==renderer.domElement)return;
+  e.preventDefault(); e.stopPropagation();   // az OrbitControls saját (középre) nagyítása ne fusson
+  camAnim=null; $('hint').classList.add('gone');
+  // egy görgetés közben ugyanaz a pont marad a cél, így nem kell minden lépésnél újra keresni
+  const now=performance.now();
+  if(!wheelAnchor||now-wheelLast>250||Math.hypot(e.clientX-wheelXY[0],e.clientY-wheelXY[1])>4){wheelAnchor=wheelPoint(e); wheelXY=[e.clientX,e.clientY];}
+  wheelLast=now;
+  const dy=e.deltaY*(e.deltaMode===1?33:e.deltaMode===2?400:1);
+  let k=Math.exp(Math.max(-300,Math.min(300,dy))*0.0015);
+  const dist=camera.position.distanceTo(controls.target);
+  k=Math.max(controls.minDistance/dist,Math.min(controls.maxDistance/dist,k));
+  if(Math.abs(k-1)<1e-4)return;
+  camera.position.sub(wheelAnchor).multiplyScalar(k).add(wheelAnchor);
+  controls.target.sub(wheelAnchor).multiplyScalar(k).add(wheelAnchor);
+  controls.update();
+},{capture:true,passive:false});
 function pick(e){
   const r=renderer.domElement.getBoundingClientRect();
   ptr.set(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1);
