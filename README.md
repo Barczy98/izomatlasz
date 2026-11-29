@@ -11,7 +11,7 @@ A böngésző címsorában megjelenő „Telepítés” gombbal (Chrome, Edge) s
 - Két 3D testmodell: tankönyvi **atlasz-nézet** (kitisztított Écorché modell, narancsvörös izmok, fehér inak) és az eredeti **MRI-modell** (467 izom- és ínstruktúra, 201 csont)
 - Bontás négy rétegben, a felszíntől a legmélyebb izmokig
 - **Csontok** nézet: kb. 36 csont és csontcsoport (koponya, gerinc, mellkas, végtagok), csonttípus, szerep, ízesülés; a bordáknál, csigolyáknál, ujjperceknél azt is kiírja, pontosan melyikre kattintottál
-- **Szervek** nézet: 19 belső szerv (agy, szív, tüdő, emésztő- és kiválasztó szervek, mirigyek) feladattal, érdekességgel és szervrendszerrel; a csontváz halványan körülöttük látszik. A tüdő felszíne számolt: a BodyParts3D-ben csak a hörgőfa és a tüdőerek vannak meg, ezek köré illesztett, simított felület
+- **Szervek** nézet: 19 belső szerv (agy, szív, tüdő, emésztő- és kiválasztó szervek, mirigyek) feladattal, érdekességgel és szervrendszerrel; a csontváz halványan körülöttük látszik. A tüdő és a szív felszíne számolt: a BodyParts3D-ben a tüdőnek nincs felszíne (csak hörgőfa és erek), ezért a mellüregből számoljuk (a bordakosáron belül, a rekeszizom fölött, a szív, a nagyerek, a légcső és a nyelőcső nélkül, szívbevágással); a szív a falaiból, üregeiből és koszorúereiből összerakott zárt felület, mellette a nagyerek kezdete (aorta, tüdőverőér, felső üres véna)
 - **Nyelvválasztás**: magyar (HU) és román (RO); az app megjegyzi a választást, román nyelvű böngészőben magától románul indul
 - Magyar és latin nevek, működés, eredés és tapadás a fő izmoknál
 - Kvíz: keresd meg a testen a megadott izmot, csontot vagy szervet

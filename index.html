@@ -784,8 +784,9 @@ function applyAll(){
     if(!orgMode){m.visible=false;u.pick=false;return;}
     const vis=state.solo?u.id===state.solo:!state.hidden.has(u.id); m.visible=vis; u.pick=vis;
     const sel=state.sel===u.id, partMode=!!(state.selPart||state.selMesh), strong=sel&&(!partMode||strongSel(m));
-    mat.color.copy(u.base); if(sel)mat.color.lerp(acc,strong?.75:.3);
-    mat.emissive.copy(sel?acc:BLACK); mat.emissiveIntensity=sel?(strong?.35:.06):0;
+    // kijelölve a szerv megtartja a saját színét (a szív piros marad), csak türkiz derengést kap
+    mat.color.copy(u.base); if(sel)mat.color.lerp(acc,strong?.18:.08);
+    mat.emissive.copy(sel?acc:BLACK); mat.emissiveIntensity=sel?(strong?.22:.06):0;
     if(hu&&u.id===hu.id&&u.part===hu.part){mat.color.lerp(HOVER,.6); mat.emissive.copy(HOVER); mat.emissiveIntensity=state.hoverMesh===m?.18:.12;}
   });
   const k=state.explode/100*.09;
