@@ -103,9 +103,7 @@ function merge(parts) {
   for (const m of ms) { pos.set(m.pos, ov); for (let i = 0; i < m.idx.length; i++) idx[oi + i] = m.idx[i] + ov / 3; ov += m.pos.length; oi += m.idx.length; }
   return { pos, idx };
 }
-/* A BodyParts3D-ben a tüdőnek nincs felszíne, csak a hörgőfája és az erei (ezek elég sűrűn kitöltik a tüdő térfogatát).
-   A tüdő formáját ezekből számoljuk: 3 mm-es voxelrácsban kitöltjük a fa körüli teret (zárás: tágítás, majd szűkítés),
-   kivonjuk a szív helyét, simítjuk, és marching cubes-szal felszínt húzunk rá. */
+/* ---------- Voxeles segédfüggvények (tüdő, szív) ---------- */
 function chamfer(grid, nx, ny, nz) { // távolság (voxelben) a legközelebbi kijelölt voxeltől
   const D = new Float32Array(nx * ny * nz).fill(1e9); grid.forEach((v, i) => { if (v) D[i] = 0; });
   const nb = []; for (let dz = -1; dz <= 1; dz++) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy || dz) nb.push([dx, dy, dz, Math.hypot(dx, dy, dz)]);
@@ -117,23 +115,36 @@ function chamfer(grid, nx, ny, nz) { // távolság (voxelben) a legközelebbi ki
   pass(fw, 0, nz, 1); pass(bw, nz - 1, -1, -1);
   return D;
 }
-async function lungSurface(pts, excl) {
-  const { marchingCubes } = (await import('isosurface')).default;
-  const VX = 3, R1 = 24 / VX, R2 = 16 / VX, RX = 5 / VX;
-  const lo = [0, 1, 2].map((k) => Math.min(...pts.filter((_, i) => i % 3 === k)) - 30), hi = [0, 1, 2].map((k) => Math.max(...pts.filter((_, i) => i % 3 === k)) + 30);
+function makeGrid(lo, hi, VX) {
   const [nx, ny, nz] = [0, 1, 2].map((k) => Math.ceil((hi[k] - lo[k]) / VX) + 1), N = nx * ny * nz;
-  const vox = (P) => { const g = new Uint8Array(N); for (let i = 0; i < P.length; i += 3) { const x = Math.round((P[i] - lo[0]) / VX), y = Math.round((P[i + 1] - lo[1]) / VX), z = Math.round((P[i + 2] - lo[2]) / VX); if (x >= 0 && y >= 0 && z >= 0 && x < nx && y < ny && z < nz) g[(z * ny + y) * nx + x] = 1; } return g; };
-  const dIn = chamfer(vox(pts), nx, ny, nz);
-  const grown = dIn.map((d) => (d <= R1 ? 0 : 1)); // 1 = kívül
-  // a kivonandó szervek teljes térfogata: a felszínük voxelei + amit kívülről (a felszínen át nem lépve) nem lehet elérni
-  const ex = vox(excl), seen = new Uint8Array(N), q = [];
-  for (let z = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) if (!x || !y || !z || x === nx - 1 || y === ny - 1 || z === nz - 1) { const i = (z * ny + y) * nx + x; if (!ex[i]) { seen[i] = 1; q.push(i); } }
-  while (q.length) { const i = q.pop(), x = i % nx, y = ((i / nx) | 0) % ny, z = (i / (nx * ny)) | 0;
-    for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const X = x + dx, Y = y + dy, Z = z + dz; if (X < 0 || Y < 0 || Z < 0 || X >= nx || Y >= ny || Z >= nz) continue; const j = (Z * ny + Y) * nx + X; if (!seen[j] && !ex[j]) { seen[j] = 1; q.push(j); } } }
-  const solid = new Uint8Array(N); for (let i = 0; i < N; i++) solid[i] = seen[i] ? 0 : 1;
-  const dOut = chamfer(grown, nx, ny, nz), dEx = chamfer(solid, nx, ny, nz);
-  let f = new Float32Array(N); for (let i = 0; i < N; i++) f[i] = dOut[i] > R2 && dEx[i] > RX ? 1 : 0;
-  for (let it = 0; it < 5; it++) { // simítás 3×3×3-as átlaggal
+  const G = { lo, VX, nx, ny, nz, N };
+  G.vox = (P) => { const g = new Uint8Array(N); for (let i = 0; i < P.length; i += 3) { const x = Math.round((P[i] - lo[0]) / VX), y = Math.round((P[i + 1] - lo[1]) / VX), z = Math.round((P[i + 2] - lo[2]) / VX); if (x >= 0 && y >= 0 && z >= 0 && x < nx && y < ny && z < nz) g[(z * ny + y) * nx + x] = 1; } return g; };
+  // egy (zárt) felszín teljes térfogata: a felszín voxelei + amit kívülről a felszínen át nem lépve nem lehet elérni
+  G.solid = (P) => {
+    const ex = G.vox(P), seen = new Uint8Array(N), q = [];
+    for (let z = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) if (!x || !y || !z || x === nx - 1 || y === ny - 1 || z === nz - 1) { const i = (z * ny + y) * nx + x; if (!ex[i]) { seen[i] = 1; q.push(i); } }
+    while (q.length) { const i = q.pop(), x = i % nx, y = ((i / nx) | 0) % ny, z = (i / (nx * ny)) | 0;
+      for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const X = x + dx, Y = y + dy, Z = z + dz; if (X < 0 || Y < 0 || Z < 0 || X >= nx || Y >= ny || Z >= nz) continue; const j = (Z * ny + Y) * nx + X; if (!seen[j] && !ex[j]) { seen[j] = 1; q.push(j); } } }
+    const s = new Uint8Array(N); for (let i = 0; i < N; i++) s[i] = seen[i] ? 0 : 1; return s;
+  };
+  G.dist = (mask) => chamfer(mask, nx, ny, nz).map((d) => d * VX); // mm-ben
+  // csak a legnagyobb összefüggő darab marad (a leszakadt foszlányok eltűnnek)
+  G.largest = (mask) => {
+    const lab = new Int32Array(N); let best = 0, bestN = 0, cur = 0;
+    for (let s = 0; s < N; s++) { if (!mask[s] || lab[s]) continue; cur++; let n = 0; const q = [s]; lab[s] = cur;
+      while (q.length) { const i = q.pop(); n++; const x = i % nx, y = ((i / nx) | 0) % ny, z = (i / (nx * ny)) | 0;
+        for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const X = x + dx, Y = y + dy, Z = z + dz; if (X < 0 || Y < 0 || Z < 0 || X >= nx || Y >= ny || Z >= nz) continue; const j = (Z * ny + Y) * nx + X; if (mask[j] && !lab[j]) { lab[j] = cur; q.push(j); } } }
+      if (n > bestN) { bestN = n; best = cur; } }
+    return mask.map((_, i) => (lab[i] === best ? 1 : 0));
+  };
+  return G;
+}
+// felszín egy 0/1 térfogat köré: simítás, marching cubes, kifelé néző háromszögek
+async function surfaceOf(G, mask, blur) {
+  const { marchingCubes } = (await import('isosurface')).default;
+  const { nx, ny, nz, N, lo, VX } = G;
+  let f = Float32Array.from(mask);
+  for (let it = 0; it < blur; it++) { // simítás 3×3×3-as átlaggal
     const g = new Float32Array(N);
     for (let z = 1; z < nz - 1; z++) for (let y = 1; y < ny - 1; y++) for (let x = 1; x < nx - 1; x++) { let s = 0; for (let dz = -1; dz <= 1; dz++) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) s += f[((z + dz) * ny + y + dy) * nx + x + dx]; g[(z * ny + y) * nx + x] = s / 27; }
     f = g;
@@ -148,21 +159,92 @@ async function lungSurface(pts, excl) {
   if (dot < 0) for (let i = 0; i < idx.length; i += 3) { const t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t; }
   return { pos, idx };
 }
-const elemParts = (name) => (ELEMS[name] || []).map((fj) => byFile.get(fj)).filter(Boolean);
-const LUNGS = new Set(['left lung', 'right lung']);
+const named = (re) => { const seen = new Set(); return index.filter((x) => re.test(x.name) && !seen.has(x.name) && seen.add(x.name)); };
+const ptsOf = (parts) => merge(parts).pos;
+const bboxOf = (P, pad) => { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < P.length; i += 3) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], P[i + k]); hi[k] = Math.max(hi[k], P[i + k]); } return [lo.map((v) => v - pad), hi.map((v) => v + pad)]; };
+function hull2(pts) { // 2D konvex burok (monoton lánc)
+  const p = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]); if (p.length < 3) return p;
+  const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [], up = [];
+  for (const q of p) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+  for (const q of p.slice().reverse()) { while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
+  return lo.slice(0, -1).concat(up.slice(0, -1));
+}
+// a pont a (konvex, órajárással ellentétes) sokszögön belül van-e, legalább m mm-rel a széle előtt
+const insideBy = (H, x, y, m) => { if (H.length < 3) return false; for (let i = 0; i < H.length; i++) { const a = H[i], b = H[(i + 1) % H.length], ex = b[0] - a[0], ey = b[1] - a[1], l = Math.hypot(ex, ey) || 1; if ((ex * (y - a[1]) - ey * (x - a[0])) / l < m) return false; } return true; };
+
+/* A szív: a BodyParts3D „heart” listájából hiányzik a kamrák fala (az a külön „wall of ventricle” fájlban van), a pitvarfalak pedig
+   csak vékony héjak. Ezért a falakból és az üregekből tömör térfogatot rakunk össze, és arra húzunk egyetlen sima felszínt. */
+let HEART = null;
+async function heartMesh() {
+  if (HEART) return HEART;
+  // a szív minden eleme (falak, üregek, billentyűk, a felszínén futó koszorúerek) + a kamrák fala; a falak nyitott héjak,
+  // ezért nem kitöltjük, hanem zárjuk: 10 mm-es tágítás, majd 7 mm-es szűkítés → tömör, zárt szív
+  const fjs = new Set(ELEMS['heart'] || []);
+  const parts = index.filter((x) => fjs.has(x.file)).concat(named(/^wall of (left |right )?ventricle$/));
+  const P = ptsOf(parts), [lo, hi] = bboxOf(P, 16), G = makeGrid(lo, hi, 1.5);
+  const grown = G.dist(G.vox(P)).map((d) => (d <= 10 ? 1 : 0));
+  const vol = G.dist(grown.map((v) => 1 - v)).map((d) => (d > 7 ? 1 : 0));
+  HEART = { G, vol, mesh: await surfaceOf(G, G.largest(vol), 2), n: parts.length };
+  return HEART;
+}
+
+/* A tüdő: a BodyParts3D-ben nincs tüdőfelszín, csak a hörgőfa és az erek. A tüdő a mellüreg két oldalát tölti ki, ezért így számoljuk:
+   a bordakosár belseje (szeletenként a bordák, bordaporcok, szegycsont és csigolyák konvex burka, 4 mm-rel beljebb),
+   a rekeszizom kupolája fölött, a gátorüregi szervek (szív, nagyerek, légcső, főhörgők, nyelőcső, csecsemőmirigy) és a gerinc nélkül,
+   a test középvonalától jobbra vagy balra; a legnagyobb összefüggő darab, simítva. */
+let THORAX = null;
+async function thorax() {
+  if (THORAX) return THORAX;
+  const cage = named(/(^(left|right) .*(rib|costal cartilage)$)|sternum|^xiphoid process$|thoracic vertebra$/);
+  const C = ptsOf(cage), [lo, hi] = bboxOf(C, 6), G = makeGrid(lo, hi, 3), { nx, ny, nz, N, VX } = G;
+  const H = await heartMesh();
+  const medi = named(/^(ascending aorta|arch of aorta|descending thoracic aorta|pulmonary trunk|superior vena cava|inferior vena cava|trachea|left main bronchus|right main bronchus proper|esophagus|thymus|left lobe of thymus|right lobe of thymus)$/)
+    .concat(named(/thoracic vertebra$/), named(/^(liver|stomach|spleen)$/));
+  const block = new Uint8Array(N);
+  for (const p of medi) { const s = G.solid(ptsOf([p])); for (let i = 0; i < N; i++) if (s[i]) block[i] = 1; }
+  const hs = G.solid(H.mesh.pos); for (let i = 0; i < N; i++) if (hs[i]) block[i] = 1;
+  const dBlock = G.dist(block);
+  // szívbevágás: a szív előtt (elölről nézve) ne legyen tüdő, csak a szív szélein fedjen rá 12 mm-t, ahogy a valóságban
+  const hf = new Float32Array(nx * nz).fill(1e9); // oszloponként (x, z) a szív legelső pontja (BodyParts3D: -y = elöl)
+  for (let z = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) if (hs[(z * ny + y) * nx + x]) hf[z * nx + x] = Math.min(hf[z * nx + x], lo[1] + y * VX);
+  const foot = new Uint8Array(nx * nz), sh = Math.round(12 / VX);
+  for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) { let ok = hf[z * nx + x] < 1e8; for (let d = -sh; ok && d <= sh; d++) for (const [X, Z] of [[x + d, z], [x, z + d]]) if (X < 0 || Z < 0 || X >= nx || Z >= nz || hf[Z * nx + X] > 1e8) ok = false; foot[z * nx + x] = ok ? 1 : 0; }
+  // rekeszizom: oszloponként a legmagasabb pontja; a lyukakat a szomszédokból töltjük ki
+  const D = ptsOf(named(/^diaphragm$/)), hm = new Float32Array(nx * ny).fill(-1e9);
+  for (let i = 0; i < D.length; i += 3) { const x = Math.round((D[i] - lo[0]) / VX), y = Math.round((D[i + 1] - lo[1]) / VX); if (x >= 0 && y >= 0 && x < nx && y < ny) hm[y * nx + x] = Math.max(hm[y * nx + x], D[i + 2]); }
+  for (let it = 0; it < 12; it++) { const c = hm.slice(); for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { if (c[y * nx + x] > -1e8) continue; let m = -1e9; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < nx && Y < ny) m = Math.max(m, c[Y * nx + X]); } hm[y * nx + x] = m; } }
+  // szeletenként a bordakosár konvex burka
+  const hulls = []; for (let z = 0; z < nz; z++) { const zz = lo[2] + z * VX, sl = []; for (let i = 0; i < C.length; i += 3) if (Math.abs(C[i + 2] - zz) <= 8) sl.push([C[i], C[i + 1]]); hulls.push(hull2(sl)); }
+  const mid = (() => { const S = ptsOf(named(/sternum/)); let s = 0; for (let i = 0; i < S.length; i += 3) s += S[i]; return s / (S.length / 3); })();
+  THORAX = { G, dBlock, hm, hulls, mid, hf, foot };
+  return THORAX;
+}
+async function lungMesh(side) {
+  const { G, dBlock, hm, hulls, mid, hf, foot } = await thorax(), { nx, ny, nz, N, lo, VX } = G;
+  const m = new Uint8Array(N);
+  for (let z = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
+    const X = lo[0] + x * VX, Y = lo[1] + y * VX, Z = lo[2] + z * VX, i = (z * ny + y) * nx + x;
+    if (side === 'left' ? X < mid + 3 : X > mid - 3) continue;        // BodyParts3D: +x = a test bal oldala
+    if (Z < hm[y * nx + x] + 3) continue;                            // a rekeszizom fölött
+    if (dBlock[i] < 4) continue;                                     // a gátorüregi szervektől és a gerinctől 4 mm-re
+    if (foot[z * nx + x] && Y < hf[z * nx + x]) continue;             // szívbevágás: a szív előtt nincs tüdő
+    if (!insideBy(hulls[z], X, Y, 4)) continue;                       // a bordakosáron belül
+    m[i] = 1;
+  }
+  return surfaceOf(G, G.largest(m), 3);
+}
 
 for (const [name, budget] of PICK) {
-  let src = LUNGS.has(name) ? { file: 'hörgőfából számolva', parts: [] } : source(name);
+  const special = name === 'left lung' || name === 'right lung' || name === 'heart';
+  let src = special ? { file: name === 'heart' ? 'falakból és üregekből' : 'a mellüregből számolva', parts: [] } : source(name);
   if (!src) { console.warn('NINCS találat:', name); continue; }
   const h = { name, file: src.file };
   {
     let m;
-    if (LUNGS.has(name)) {
-      // a tüdő nem nőhet bele a szomszédos szervekbe: a szív, a rekeszizom és az alatta lévő hasi szervek helyét kivonjuk
-      const tree = merge(elemParts(name));
-      const near = merge(['heart', 'diaphragm', 'liver', 'stomach', 'spleen'].flatMap((n) => { const s = source(n); return s ? s.parts : []; }));
-      m = dedupe(await lungSurface(tree.pos, near.pos));
-    } else m = dedupe(merge(src.parts));
+    if (name === 'heart') m = dedupe((await heartMesh()).mesh);
+    else if (special) m = dedupe(await lungMesh(name.split(' ')[0]));
+    else m = dedupe(merge(src.parts));
     const target = Math.min(m.idx.length, budget * 3);
     if (target < m.idx.length) {
       const [s] = MeshoptSimplifier.simplify(m.idx, m.pos, 3, target, 0.02, ['LockBorder']);
