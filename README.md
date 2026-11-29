@@ -24,13 +24,17 @@ Sima statikus weboldal, build lépés nélkül:
 - `lib/data.js` – magyar izomadatbázis és a modellnevek hozzárendelése
 - `lib/data-ro.js` – az izomadatok román fordítása (ezt érdemes román biológiatanárral átnézetni)
 - `lib/bones.js` – magyar–román csontadatbázis és a modell csontneveinek hozzárendelése
-- `lib/layers.js` – az izmok réteg szerinti besorolása (sugárkövetéssel számolva)
+- `lib/layers.js` – az izmok réteg szerinti besorolása (sugárkövetéssel számolva); közös réteg-táblázat, az atlasz-modell is ezt használja, ahol a név egyezik
+- `lib/atlas-layers.js` – az atlasz-modell saját rétegei (tartalék azokhoz a darabokhoz, amelyek nincsenek meg az MRI-modellben)
 - `models/ecorche.glb` – az atlasz-nézet modellje
+- `models/atlas-extra.glb` – nyelvcsont az atlasz-nézethez (az MRI-modellből átvéve és a helyére illesztve)
 - `models/anatomy.glb`, `models/skeleton.glb` – az MRI-modell, előre számolt árnyékolással
 - `models/sacrum.glb` – keresztcsont az MRI-modellhez (az MRI-csontvázból hiányzik, ezért az atlasz-modellből van átvéve és a helyére illesztve)
 - `sw.js`, `manifest.webmanifest` – telepíthető, offline is működő alkalmazás (PWA)
 
-Helyi futtatás: `python3 -m http.server` a mappában, majd http://localhost:8000
+Helyi futtatás: `python3 -m http.server 8000` a mappában (Windowson: `py -m http.server 8000`), majd http://localhost:8000
+
+Új kiadásnál növeld a `VERSION` számot a `sw.js`-ben, különben a telepített appok a régi fájlokat mutatják.
 
 ## Források és licencek
 
