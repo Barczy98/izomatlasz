@@ -275,8 +275,8 @@ const T={
   countMus:(n,m)=>`${n} izom és csoport, ${m} darab`, countBone:(n,m)=>`${n} csont és csoport, ${m} darab`,
   loading:'A 3D modell töltődik…', loadFail:'A 3D modellt nem sikerült betölteni.',
   loadFail2:'Frissítsd az oldalt. Ha újra előjön, a böngésződ valószínűleg nem támogatja a WebGL-t.',
-  hintMus:'Húzással forgatod, görgővel nagyítod, jobb gombbal mozgatod. Kattints egy izomra.',
-  hintBone:'Húzással forgatod, görgővel nagyítod, jobb gombbal mozgatod. Kattints egy csontra.',
+  hintMus:'Húzással a test a saját tengelye körül forog, görgővel nagyítod, jobb gombbal mozgatod. Kattints egy izomra.',
+  hintBone:'Húzással a test a saját tengelye körül forog, görgővel nagyítod, jobb gombbal mozgatod. Kattints egy csontra.',
   peel:['Az összes izom látszik, a bőr alatti felszíni réteggel együtt.',
     'A felszíni izmok levéve. Előtűnnek az alattuk fekvők, például a felkarizom és a gázlóizom.',
     'Két réteg levéve. Látszanak a mély izmok, például a lapocka alatti izom és a kis farizom.',
@@ -311,8 +311,8 @@ const T={
   countMus:(n,m)=>`mușchi și grupe: ${n} · bucăți: ${m}`, countBone:(n,m)=>`oase și grupe: ${n} · bucăți: ${m}`,
   loading:'Se încarcă modelul 3D…', loadFail:'Modelul 3D nu s-a putut încărca.',
   loadFail2:'Reîncarcă pagina. Dacă se întâmplă din nou, probabil browserul tău nu suportă WebGL.',
-  hintMus:'Trage ca să rotești, folosește rotița ca să mărești și butonul drept ca să muți. Dă clic pe un mușchi.',
-  hintBone:'Trage ca să rotești, folosește rotița ca să mărești și butonul drept ca să muți. Dă clic pe un os.',
+  hintMus:'Trage ca să rotești corpul în jurul axei lui, folosește rotița ca să mărești și butonul drept ca să muți. Dă clic pe un mușchi.',
+  hintBone:'Trage ca să rotești corpul în jurul axei lui, folosește rotița ca să mărești și butonul drept ca să muți. Dă clic pe un os.',
   peel:['Se văd toți mușchii, inclusiv stratul superficial de sub piele.',
     'Mușchii superficiali sunt îndepărtați. Apar cei de dedesubt, de exemplu mușchiul brahial și mușchiul solear.',
     'Două straturi îndepărtate. Se văd mușchii profunzi, de exemplu mușchiul subscapular și fesierul mic.',
@@ -357,14 +357,24 @@ const camera=new THREE.PerspectiveCamera(30,1,0.02,30);
 camera.position.set(1.0,1.0,3.6);
 const controls=new THREE.OrbitControls(camera,renderer.domElement);
 controls.target.set(0,0.85,0); controls.enableDamping=true; controls.dampingFactor=0.08;
-controls.minDistance=0.25; controls.maxDistance=6; controls.update();
+controls.minDistance=0.25; controls.maxDistance=6; controls.enableRotate=false; controls.update();
 // műtermi megvilágítás: meleg fő fény elölről-felülről, hideg ellenfény hátulról a körvonalakhoz
 const key=new THREE.DirectionalLight(0xfff4ea,1.7); key.position.set(1.6,3.2,2.4); scene.add(key);
 const rim=new THREE.DirectionalLight(0xcfe2ff,1.1); rim.position.set(-1.8,1.6,-2.6); scene.add(rim);
 const rim2=new THREE.DirectionalLight(0xcfe2ff,0.6); rim2.position.set(2,1,-2.4); scene.add(rim2);
 const hemi=new THREE.HemisphereLight(0xffffff,0x4a2a26,0.25); scene.add(hemi);
 
-const root=new THREE.Group(); root.rotation.x=-Math.PI/2; root.scale.setScalar(0.001); scene.add(root);
+/* Forgótányér: a kamera áll, a test forog a saját függőleges tengelye körül.
+   tiltG (a test közepén) → spinG (függőleges tengely körüli forgatás) → offG (a középpontot az origóba tolja) → testmodellek */
+const tiltG=new THREE.Group(), spinG=new THREE.Group(), offG=new THREE.Group();
+scene.add(tiltG); tiltG.add(spinG); spinG.add(offG);
+const turn={spin:0,tilt:0,anim:null};
+function setPivot(c){tiltG.position.set(0,c.y,c.z); offG.position.set(0,-c.y,-c.z); scene.updateMatrixWorld(true);}
+function applyTurn(){spinG.rotation.y=turn.spin; tiltG.rotation.x=turn.tilt;}
+// számításokhoz (oldal-keresés, középpontok) ideiglenesen alaphelyzetbe állítjuk a testet
+function atRest(fn){const s=turn.spin,t=turn.tilt; turn.spin=0;turn.tilt=0;applyTurn();scene.updateMatrixWorld(true);
+  try{return fn();}finally{turn.spin=s;turn.tilt=t;applyTurn();scene.updateMatrixWorld(true);}}
+const root=new THREE.Group(); root.rotation.x=-Math.PI/2; root.scale.setScalar(0.001); offG.add(root);
 
 /* ---------- Izom anyag: rostozottság + ínvégek + nedves fény ---------- */
 const NOISE=`
@@ -471,7 +481,7 @@ const denorm=g=>{const a=g.attributes.position; if(!a.normalized)return; const a
   const n=a.count, f=new Float32Array(n*3);
   for(let i=0;i<n;i++){f[3*i]=Math.max(a.getX(i)*k,-1);f[3*i+1]=Math.max(a.getY(i)*k,-1);f[3*i+2]=Math.max(a.getZ(i)*k,-1);}
   g.setAttribute('position',new THREE.BufferAttribute(f,3)); g.computeBoundingSphere(); g.computeBoundingBox();};
-function newBody(kind,group){const b={kind,group,muscles:[],bones:[],byId:{},bById:{}};Object.keys(MUS).forEach(k=>b.byId[k]=[]);Object.keys(BONES).forEach(k=>b.bById[k]=[]);scene.add(group);return b;}
+function newBody(kind,group){const b={kind,group,muscles:[],bones:[],byId:{},bById:{}};Object.keys(MUS).forEach(k=>b.byId[k]=[]);Object.keys(BONES).forEach(k=>b.bById[k]=[]);if(group.parent!==offG)offG.add(group);return b;}
 const sideOf=name=>/\bleft\b/i.test(name)?'L':/\bright\b/i.test(name)?'R':null;
 function addMuscle(b,o,name,id,part,layer,conn,material,baseCol){
   o.material=material;
@@ -590,8 +600,8 @@ function useBody(kind){
     Object.keys(bById).forEach(k=>bById[k]=b.bById[k]);
     Object.keys(sideCache).forEach(k=>delete sideCache[k]);
     activeKind=kind; state.look=kind; state.hover=null; state.hoverMesh=null;
-    VIEWS.y=b.ctr.y; VIEWS.z=b.ctr.z;
-    if(!state.camInit){state.camInit=1;controls.target.set(0,b.ctr.y,0);camera.position.set(1.0,b.ctr.y+0.12,3.6);controls.update();}
+    VIEWS.y=b.ctr.y; VIEWS.z=b.ctr.z; setPivot(b.ctr);
+    if(!state.camInit){state.camInit=1;turn.spin=-0.28;applyTurn();controls.target.set(0,b.ctr.y,b.ctr.z);camera.position.set(0,b.ctr.y+0.12,b.ctr.z+3.6);controls.update();}
     $('count').textContent=countTxt();
     setLook(kind); renderList();
     if(state.mode==='quiz')nextQ(); else select(state.sel&&BY()[state.sel]&&BY()[state.sel].length?state.sel:defSel());
@@ -599,7 +609,7 @@ function useBody(kind){
   document.querySelectorAll('#look button').forEach(x=>x.classList.toggle('on',x.dataset.look===kind));
   if(BODIES[kind])return go(BODIES[kind]);
   loadingKind=kind; $('loading').hidden=false; $('loadbar').style.width='0%'; $('loadtxt').textContent='0%';
-  loadFiles(kind).then(r=>{BODIES[kind]=BUILD[kind](r); loadingKind=null; $('loading').hidden=true; go(BODIES[kind]);})
+  loadFiles(kind).then(r=>{BODIES[kind]=atRest(()=>BUILD[kind](r)); loadingKind=null; $('loading').hidden=true; go(BODIES[kind]);})
    .catch(err=>{loadingKind=null;$('loading').innerHTML=`<div>${t('loadFail')}</div><div style="font-size:12px">${t('loadFail2')}</div>`;console.error(err);});
 }
 
@@ -674,17 +684,27 @@ document.querySelectorAll('#look button').forEach(b=>b.onclick=()=>useBody(b.dat
 
 /* ---------- Kamera ---------- */
 let camAnim=null; const VIEWS={y:.85,z:0};
+// nézet: a test fordul a kért oldalával a kamera felé, a kamera elé áll
+const SPIN_FOR={front:0,back:Math.PI,left:-Math.PI/2,right:Math.PI/2};
+function spinTo(v){
+  let to=SPIN_FOR[v]; const cur=turn.spin;
+  to=cur+Math.atan2(Math.sin(to-cur),Math.cos(to-cur));   // a rövidebb irányba forduljon
+  turn.anim={s0:cur,s1:to,t0r:turn.tilt,t1r:0,t0:performance.now()};
+}
 function goView(v,force){
   const cur=camera.position.distanceTo(controls.target), d=force||(cur>1.4?cur:3.6);
-  const dir={front:[0,0,1],back:[0,0,-1],left:[1,0,0.08],right:[-1,0,0.08]}[v];
-  const to=new THREE.Vector3(dir[0],0.05,dir[2]).normalize().multiplyScalar(d).add(new THREE.Vector3(0,VIEWS.y,0));
-  camAnim={from:camera.position.clone(),to,t0:performance.now(),tFrom:controls.target.clone(),tTo:new THREE.Vector3(0,VIEWS.y,0)};
+  spinTo(v);
+  const c=new THREE.Vector3(0,VIEWS.y,VIEWS.z);
+  camAnim={from:camera.position.clone(),to:c.clone().add(new THREE.Vector3(0,0.18,d)),t0:performance.now(),tFrom:controls.target.clone(),tTo:c};
 }
 // melyik irányból látszik az izom: sugárral megnézzük, elöl/hátul/oldalt mi takarja
 const SIDES={front:[0,0,1],back:[0,0,-1],left:[1,0,0],right:[-1,0,0]};
 const sideCache={};
 function bestSide(id){
   const key=state.sys+':'+id+':'+state.peel; if(sideCache[key])return sideCache[key];
+  return atRest(()=>bestSideRest(id,key));
+}
+function bestSideRest(id,key){
   const rc=new THREE.Raycaster();
   let cand;
   if(isBone()) cand=bones.filter(m=>!state.hidden.has(m.userData.id));
@@ -704,11 +724,15 @@ function bestSide(id){
 }
 function focusOn(id,part){
   const ms=BY()[id].filter(m=>m.visible&&(!part||m.userData.part===part)); if(!ms.length)return;
-  const box=new THREE.Box3(); ms.forEach(m=>box.expandByObject(m));
-  const c=box.getCenter(new THREE.Vector3()), size=box.getSize(new THREE.Vector3()).length();
-  const sd=SIDES[bestSide(id)], out=new THREE.Vector3(sd[0]+c.x*.3*(sd[2]?1:0),0.1,sd[2]).normalize();
+  const side=bestSide(id);
+  // a kiválasztott rész középpontja alaphelyzetben, majd ott, ahová a test elfordul
+  const {c,size}=atRest(()=>{const box=new THREE.Box3(); ms.forEach(m=>box.expandByObject(m));
+    return {c:box.getCenter(new THREE.Vector3()),size:box.getSize(new THREE.Vector3()).length()};});
+  spinTo(side);
+  const piv=new THREE.Vector3(0,VIEWS.y,VIEWS.z), q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),turn.anim.s1);
+  const cw=c.clone().sub(piv).applyQuaternion(q).add(piv);
   const dist=Math.max(0.9,Math.min(3.0,size*2.2+0.6));
-  camAnim={from:camera.position.clone(),to:c.clone().addScaledVector(out,dist),t0:performance.now(),tFrom:controls.target.clone(),tTo:c.clone()};
+  camAnim={from:camera.position.clone(),to:cw.clone().add(new THREE.Vector3(0,0.1,dist)),t0:performance.now(),tFrom:controls.target.clone(),tTo:cw};
 }
 
 /* ---------- Jobb sáv: adatlap vagy kvíz ---------- */
@@ -969,6 +993,20 @@ function pick(e){
   return hit&&hit.object.userData.id&&ofSys(hit.object)?hit.object:null;
 }
 let down=null,lastMove=0;
+// húzás: vízszintesen a test forog a saját tengelye körül, függőlegesen kicsit billen (két ujjal csippentés és mozgatás)
+const touches=new Map(); let drag=null;
+renderer.domElement.addEventListener('pointerdown',e=>{
+  touches.set(e.pointerId,1);
+  if(touches.size===1&&(e.pointerType!=='mouse'||e.button===0)){drag={x:e.clientX,y:e.clientY}; turn.anim=null; renderer.domElement.style.cursor='grabbing';}
+  else drag=null;
+});
+renderer.domElement.addEventListener('pointermove',e=>{
+  if(!drag||touches.size!==1)return;
+  const dx=e.clientX-drag.x, dy=e.clientY-drag.y; drag={x:e.clientX,y:e.clientY};
+  turn.spin+=dx*0.009; turn.tilt=Math.max(-0.7,Math.min(0.7,turn.tilt+dy*0.006)); applyTurn();
+});
+const endDrag=e=>{touches.delete(e.pointerId); if(!touches.size){drag=null; renderer.domElement.style.cursor='grab';}};
+['pointerup','pointercancel','pointerleave'].forEach(ev=>renderer.domElement.addEventListener(ev,endDrag));
 renderer.domElement.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY};$('hint').classList.add('gone');});
 renderer.domElement.addEventListener('pointermove',e=>{
   if(e.buttons||e.pointerType!=='mouse')return;
@@ -1001,6 +1039,11 @@ function loop(now){
     const t=reduce?1:Math.min(1,(now-camAnim.t0)/750), e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
     camera.position.lerpVectors(camAnim.from,camAnim.to,e); controls.target.lerpVectors(camAnim.tFrom,camAnim.tTo,e);
     if(t>=1)camAnim=null;
+  }
+  if(turn.anim){
+    const a=turn.anim, t=reduce?1:Math.min(1,(now-a.t0)/750), e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+    turn.spin=a.s0+(a.s1-a.s0)*e; turn.tilt=a.t0r+(a.t1r-a.t0r)*e; applyTurn();
+    if(t>=1)turn.anim=null;
   }
   controls.update(); renderer.render(scene,camera); requestAnimationFrame(loop);
 }
