@@ -563,7 +563,10 @@ function buildAtlas([G,X]){
     const r=RULES.find(r=>r[0].test(base(name))); if(!r){o.visible=false;return;}
     const id=r[1], conn=CONN.test(name)||!!MUS[id].conn;
     const fr=fiberFrame(o);
-    const AL=window.ATLAS_LAYERS||{}; const lay=AL[name]!==undefined?AL[name]:(ex.layer==='superficial muscles'?0:2);
+    // közös réteg-táblázat: ha az izom az MRI-modellben is megvan (azonos néven), annak a rétegét kapja,
+    // így ugyanaz az izom mindkét modellben ugyanabban a rétegben van; különben az atlaszra számolt réteg
+    const AL=window.ATLAS_LAYERS||{};
+    const lay=Math.min(3,LAYERS[name]!==undefined?LAYERS[name]:AL[name]!==undefined?AL[name]:(ex.layer==='superficial muscles'?0:2));
     addMuscle(b,o,name,id,r[2],lay,conn,atlasMaterial(Object.assign(fr,{conn,sheath:id==='extobl',midClip:id==='intobl'})),new THREE.Color(1,1,1));
     o.userData.atlas=true; o.userData.uscale=fr.scale; if(id==='extobl')o.userData.sheath=true; if(id==='intobl')o.userData.midClip=true;
   });
