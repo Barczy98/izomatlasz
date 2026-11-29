@@ -457,7 +457,8 @@ function colorFor(id,name){
    A modellek bináris GLB fájlok; .wasm kiterjesztéssel vannak feltöltve, mert az artifact tárhely csak ezt a bináris típust szolgálja ki. */
 const loader=new THREE.GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 // az MRI-modell csontvázából hiányzik a keresztcsont: a sacrum.glb az atlasz-modellé, az MRI-modell helyére illesztve
-const BODY_FILES={atlas:[['models/ecorche.glb',1]],real:[['models/anatomy.glb',.75],['models/skeleton.glb',.22],['models/sacrum.glb',.03]]};
+// az atlasz-modellből hiányzó nyelvcsont az atlas-extra.glb-ben van: az MRI-modellé, az atlasz helyére illesztve
+const BODY_FILES={atlas:[['models/ecorche.glb',.98],['models/atlas-extra.glb',.02]],real:[['models/anatomy.glb',.75],['models/skeleton.glb',.22],['models/sacrum.glb',.03]]};
 const BODIES={};
 function loadFiles(kind){
   const files=BODY_FILES[kind], prog=files.map(()=>0);
@@ -488,7 +489,8 @@ function addBone(b,o,rawName,mat){
 function buildReal([A,S,X]){
   const b=newBody('real',root);
   const boneMat=new THREE.MeshPhysicalMaterial({color:0xe8dcc2,roughness:.6,clearcoat:.1,metalness:0,envMapIntensity:.5});
-  S.scene.traverse(o=>{if(o.isMesh){denorm(o.geometry);addBone(b,o,o.name.replace(/_/g,' '),boneMat);}});
+  // a BodyParts3D-ben a nyelvcsont kétszer szerepel (azonos másolat, villódzna): a másodikat elrejtjük
+  S.scene.traverse(o=>{if(o.isMesh){if(/hyoid.bone.\(2\)/i.test(o.name)){o.visible=false;return;}denorm(o.geometry);addBone(b,o,o.name.replace(/_/g,' '),boneMat);}});
   if(X){X.scene.traverse(o=>{if(o.isMesh)addBone(b,o,o.name,boneMat);}); root.add(X.scene);}
   A.scene.traverse(o=>{if(o.isMesh)denorm(o.geometry);});
   root.add(S.scene); root.add(A.scene); root.updateMatrixWorld(true);
@@ -537,13 +539,16 @@ function atlasMaterial(o){
   m.customProgramCacheKey=()=>'atlas';
   return m;
 }
-function buildAtlas([G]){
+function buildAtlas([G,X]){
   const g=new THREE.Group(); const b=newBody('atlas',g);
   const boneMat=new THREE.MeshPhysicalMaterial({color:0xffffff,vertexColors:true,roughness:.45,clearcoat:.4,clearcoatRoughness:.3,metalness:0,envMapIntensity:.6});
-  g.add(G.scene); g.updateMatrixWorld(true);
-  G.scene.traverse(o=>{
+  g.add(G.scene); if(X)g.add(X.scene); g.updateMatrixWorld(true);
+  // a koponyán nem mutatjuk a lágy részeket (orrporcok, fülkagyló, szemgolyó): igazi koponyán nincsenek, és így a két modell csontváza egyezik
+  const SOFT=/nasal cartilage|alar cartilage|external ear|cornea|sclera/i;
+  const each=fn=>{G.scene.traverse(fn); if(X)X.scene.traverse(fn);};
+  each(o=>{
     if(!o.isMesh)return; const ex=o.userData||{}; denorm(o.geometry);
-    if(ex.layer==='skeleton'){addBone(b,o,ex.name||o.name.replace(/_/g,' '),boneMat);return;}
+    if(ex.layer==='skeleton'){if(SOFT.test(ex.name||'')){o.visible=false;return;} addBone(b,o,ex.name||o.name.replace(/_/g,' '),boneMat);return;}
     const name=(ex.name||o.name.replace(/_/g,' ')).toLowerCase();
     const r=RULES.find(r=>r[0].test(base(name))); if(!r){o.visible=false;return;}
     const id=r[1], conn=CONN.test(name)||!!MUS[id].conn;
@@ -950,7 +955,7 @@ function pick(e){
   const r=renderer.domElement.getBoundingClientRect();
   ptr.set(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1);
   ray.setFromCamera(ptr,camera);
-  // csont-nézetben a nem azonosított részek (fül, szem, orrporc) is takarnak, csak nem kattinthatók
+  // csont-nézetben a nem azonosított részek (pl. porckorongok) is takarnak, csak nem kattinthatók
   const cand=isBone()?bones.filter(m=>m.visible):muscles.filter(m=>m.userData.pick);
   if(!isBone()&&state.skel&&state.skelOp>=.6)cand.push(...bones);
   // az átlátszóvá tett ínhüvelyen (külső ferde hasizom fehér része) átnézünk, ahogy a képen is

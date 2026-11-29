@@ -3,12 +3,12 @@
 // és csak internet nélkül használja a mentett példányt. A nagy, ritkán változó fájlokat
 // (3D modellek, three.js, ikonok) a gyorsítótárból adja.
 // Ha a modellek vagy a könyvtárak változnak, növeld a VERSION számot, így a gépek újra letöltik őket.
-const VERSION = 'izomatlasz-v7';
+const VERSION = 'izomatlasz-v8';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
   'lib/three.min.js', 'lib/OrbitControls.js', 'lib/GLTFLoader.js', 'lib/meshopt_decoder.js',
   'lib/RoomEnvironment.js', 'lib/data.js', 'lib/data-ro.js', 'lib/bones.js', 'lib/layers.js', 'lib/atlas-layers.js',
-  'models/ecorche.glb', 'models/anatomy.glb', 'models/skeleton.glb',
+  'models/ecorche.glb', 'models/atlas-extra.glb', 'models/anatomy.glb', 'models/skeleton.glb', 'models/sacrum.glb',
   'icons/icon-192.png', 'icons/icon-512.png'
 ];
 const STATIC = /\.(glb|png)$|\/lib\/(three\.min|OrbitControls|GLTFLoader|meshopt_decoder|RoomEnvironment)\.js$/;
