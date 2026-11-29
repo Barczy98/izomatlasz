@@ -137,6 +137,28 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .fb.bad{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--ink)}
 .fb strong{display:block;font-size:15px;margin-bottom:2px}
 .fb.good strong{color:var(--good)}.fb.bad strong{color:var(--bad)}
+.quiz .runhead{font-weight:600;color:var(--ink);margin-bottom:10px}
+
+/* tanári mód: saját kvízsor összeállítása */
+.muted{color:var(--muted)}
+.teach>p.muted{font-size:13px;margin:8px 0 0}
+.pickbox{margin:14px 0 16px;padding:12px;background:var(--bg);border-radius:10px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.pickbox p{margin:0;font-size:13px}
+.pickbox b{display:block;font-size:16px}
+.card .pickbox .latin{display:block;font-size:13px;margin:0}
+label.lab{display:block}
+.qlist,.saved{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:2px;counter-reset:q}
+.qlist li,.saved li{display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:6px}
+.qlist li:hover,.saved li:hover{background:var(--bg)}
+.qlist li::before{counter-increment:q;content:counter(q) ".";color:var(--muted);font-variant-numeric:tabular-nums;min-width:1.7em}
+.qlist li span,.saved li span{flex:1;min-width:0}
+.qlist small,.saved small{color:var(--muted);font-size:12px;margin-left:4px}
+.x{border:0;background:transparent;cursor:pointer;color:var(--muted);font-size:18px;line-height:1;padding:3px 8px;border-radius:6px}
+.x:hover{color:var(--bad);background:var(--bg)}
+.saved .btn{padding:4px 10px;font-size:13px}
+.tmsg{font-size:13px;color:var(--muted);margin:10px 0 0;overflow-wrap:anywhere}
+.tmsg:empty{display:none}
+.tmsg input{width:100%;margin-top:6px}
 
 @media (max-width:960px){
   .app{height:auto;grid-template-columns:minmax(0,1fr);grid-template-rows:auto}
@@ -158,10 +180,12 @@ input[type=range]{width:100%;accent-color:var(--accent)}
       <div class="seg" id="sys" role="group" data-ta="sysAria" aria-label="Rendszer">
         <button data-sys="mus" class="on" data-t="sysMus">Izmok</button>
         <button data-sys="bone" data-t="sysBone">Csontok</button>
+        <button data-sys="org" data-t="sysOrg">Szervek</button>
       </div>
       <div class="seg" role="group" data-ta="modeAria" aria-label="Mód">
         <button id="mode-explore" class="on" data-t="explore">Felfedezés</button>
         <button id="mode-quiz" data-t="quiz">Kvíz</button>
+        <button id="mode-teach" data-t="teach">Tanári mód</button>
       </div>
       <div class="seg lang" id="lang" role="group" aria-label="Nyelv / Limba">
         <button data-lang="hu" class="on" lang="hu" title="Magyar">HU</button>
@@ -244,6 +268,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 <script src="lib/bones.js"></script>
 <script src="lib/layers.js"></script>
 <script src="lib/atlas-layers.js"></script>
+<script src="lib/organs.js"></script>
 <script>
 (function(){
 const $=id=>document.getElementById(id);
@@ -253,6 +278,8 @@ const PART_RO=window.PART_RO||{};
 const REG={};
 window.REGIONS.forEach(([k,hu])=>REG[k]=[hu,(window.REGIONS_RO||{})[k]||hu]);
 window.BONE_REGIONS.forEach(([k,hu,ro])=>REG[k]=[hu,ro]);
+window.ORGAN_REGIONS.forEach(([k,hu,ro])=>REG[k]=[hu,ro]);
+const ORGANS=window.ORGANS, OSYS=window.ORGAN_SYSTEMS;
 
 /* ---------- Nyelvek: magyar és román ---------- */
 const LIC_BYSA4='<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>';
@@ -260,8 +287,13 @@ const LIC_JP='<a href="https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en
 const A_ECO='<a href="https://github.com/Charleeh/ecorche" target="_blank" rel="noopener">Écorché</a>';
 const A_BE='<a href="https://github.com/JohanBellander/BodyExplorer" target="_blank" rel="noopener">BodyExplorer</a>';
 const T={
- hu:{title:'Izomatlasz', brand:'Izomatlasz', sub:'Az emberi test: izomzat és csontváz',
-  sysAria:'Mit nézel?', sysMus:'Izmok', sysBone:'Csontok', modeAria:'Mód', explore:'Felfedezés', quiz:'Kvíz',
+ hu:{title:'Izomatlasz', brand:'Izomatlasz', sub:'Az emberi test: izomzat, csontváz és belső szervek',
+  sysAria:'Mit nézel?', sysMus:'Izmok', sysBone:'Csontok', sysOrg:'Szervek',
+  listOrg:'Belső szervek', countOrg:(n,m)=>`${n} szerv, ${m} darab`, resetOrg:'Minden szerv vissza',
+  hintOrg:'Húzással a test a saját tengelye körül forog, görgővel nagyítod, jobb gombbal mozgatod. Kattints egy szervre.',
+  pickOrg:'Válassz egy szervet', pickOrgP:'Kattints a testen egy szervre, vagy válaszd ki a bal oldali listából.',
+  noMatchOrg:'Nincs ilyen nevű szerv. Próbáld a latin nevével.', orgWhat:'Mi a feladata?', tagOrg:'szerv',
+  skelLabOrg:'Csontváz a szervek körül', modeAria:'Mód', explore:'Felfedezés', quiz:'Kvíz',
   peelLab:'Bontás rétegenként', p0:'Felszín', p1:'2. réteg', p2:'3. réteg', p3:'Legmélyebb',
   ghost:'A levett rétegek halványan látszódjanak',
   skelLab:'Csontváz', skelShow:'Csontváz mutatása', transp:'átlátszó', opaque:'teljes', skelAria:'Csontváz átlátszósága',
@@ -293,11 +325,27 @@ const T={
   qShowSkip:n=>`Kiemeltem, hol van a(z) ${n}.`, qShowMiss:n=>`Erre kattintottál: ${n}. A helyeset kiemeltem.`,
   qNext:'Következő kérdés', qSkip:'Kihagyom', qScore:(s,n)=>`<b>${s}</b> helyes ${n} kérdésből`, qExit:'Kilépés a kvízből',
   noMatchMus:'Nincs ilyen nevű izom. Próbáld a latin nevével.', noMatchBone:'Nincs ilyen nevű csont. Próbáld a latin nevével.',
+  teach:'Tanári mód', tTitle:'Saját kvízsor',
+  tIntro:'Kattints a testen vagy a bal oldali listában arra, amit kérdezni szeretnél, és add hozzá. Izmokat, csontokat és szerveket is tehetsz egy sorba: a fenti Izmok / Csontok / Szervek kapcsolóval válts.',
+  tPick:'Válassz ki valamit a testen vagy a listában.', tAdd:'Hozzáadás a kvízhez', tIn:'Már benne van a kvízben',
+  tName:'A kvíz címe', tNamePh:'pl. 7. osztály – a kar izmai', tItems:n=>`Kérdések (${n})`, tEmpty:'Még nincs kérdés a sorban.',
+  tStart:'Kvíz indítása', tCopy:'Link másolása', tSave:'Mentés', tNew:'Új, üres sor', tRemove:'Kivesz a sorból',
+  tCopied:'A link a vágólapon van. Küldd el a diákoknak: megnyitva rögtön ez a kvíz indul.',
+  tCopyFail:'Nem sikerült a vágólapra tenni. Jelöld ki, és másold ki kézzel:',
+  tSaved:'Elmentve ezen a gépen, a „Mentett kvízsoraim” között megtalálod.', tMine:'Mentett kvízsoraim', tLoad:'Betöltés', tDel:'Törlés',
+  tDelAsk:n=>`Biztosan törlöd ezt a mentett kvízsort: ${n}?`, tUntitled:'Névtelen kvíz', tagMus:'izom', tagBone:'csont',
+  qCustom:n=>`Tanári kvíz: ${n}`, qProg:(i,n)=>`${i}. kérdés / ${n}`, qFinish:'Eredmény', qDone:'Vége a kvíznek!',
+  qMissed:'Ezeket érdemes átismételni:', qAllGood:'Mindegyiket eltaláltad, szép munka!', qAgain:'Újra',
   note1:`Atlasz-nézet: ${A_ECO} modell, ${LIC_BYSA4}. Mindkét modell alapja: BodyParts3D és Z-Anatomy.`,
-  note2:`MRI-modell: valódi MRI-felvételekből (BodyParts3D, © The Database Center for Life Science, ${LIC_JP}), kiegészítve a Z-Anatomy modelljeivel (Gauthier Kervyn, ${LIC_BYSA4}). Feldolgozás: ${A_BE} (MIT).`,
+  note2:`MRI-modell és belső szervek: valódi MRI-felvételekből (BodyParts3D, © The Database Center for Life Science, ${LIC_JP}), kiegészítve a Z-Anatomy modelljeivel (Gauthier Kervyn, ${LIC_BYSA4}). Feldolgozás: ${A_BE} (MIT).`,
   note3:'A rétegeket a gép számolta ki a modell alapján, ezért egy-egy izomnál eltérhet a tankönyvi besorolástól. A magyar szövegeket érdemes biológiatanárral átnézetni.'},
- ro:{title:'Atlas anatomic', brand:'Atlas anatomic', sub:'Corpul uman: mușchii și scheletul',
-  sysAria:'Ce vrei să vezi?', sysMus:'Mușchi', sysBone:'Oase', modeAria:'Mod', explore:'Explorare', quiz:'Test',
+ ro:{title:'Atlas anatomic', brand:'Atlas anatomic', sub:'Corpul uman: mușchii, scheletul și organele interne',
+  sysAria:'Ce vrei să vezi?', sysMus:'Mușchi', sysBone:'Oase', sysOrg:'Organe',
+  listOrg:'Organe interne', countOrg:(n,m)=>`organe: ${n} · bucăți: ${m}`, resetOrg:'Arată din nou toate organele',
+  hintOrg:'Trage ca să rotești corpul în jurul axei lui, folosește rotița ca să mărești și butonul drept ca să muți. Dă clic pe un organ.',
+  pickOrg:'Alege un organ', pickOrgP:'Dă clic pe un organ pe corp sau alege-l din lista din stânga.',
+  noMatchOrg:'Nu există organ cu acest nume. Încearcă denumirea latină.', orgWhat:'Ce rol are?', tagOrg:'organ',
+  skelLabOrg:'Scheletul din jurul organelor', modeAria:'Mod', explore:'Explorare', quiz:'Test',
   peelLab:'Straturi musculare', p0:'Suprafață', p1:'Stratul 2', p2:'Stratul 3', p3:'Profund',
   ghost:'Straturile îndepărtate să se vadă transparent',
   skelLab:'Schelet', skelShow:'Arată scheletul', transp:'transparent', opaque:'opac', skelAria:'Transparența scheletului',
@@ -329,8 +377,19 @@ const T={
   qShowSkip:n=>`Am evidențiat unde se află: ${n}.`, qShowMiss:n=>`Ai dat clic pe: ${n}. L-am evidențiat pe cel corect.`,
   qNext:'Următoarea întrebare', qSkip:'Sar peste', qScore:(s,n)=>`Răspunsuri corecte: <b>${s}</b> din ${n}`, qExit:'Ieși din test',
   noMatchMus:'Nu există mușchi cu acest nume. Încearcă denumirea latină.', noMatchBone:'Nu există os cu acest nume. Încearcă denumirea latină.',
+  teach:'Mod profesor', tTitle:'Test propriu',
+  tIntro:'Dă clic pe corp sau în lista din stânga pe ce vrei să întrebi și adaugă în test. Poți pune în același test mușchi, oase și organe: schimbă cu butoanele Mușchi / Oase / Organe de sus.',
+  tPick:'Alege ceva pe corp sau din listă.', tAdd:'Adaugă în test', tIn:'Este deja în test',
+  tName:'Titlul testului', tNamePh:'de ex. clasa a VII-a – mușchii brațului', tItems:n=>`Întrebări (${n})`, tEmpty:'Încă nu există întrebări în test.',
+  tStart:'Pornește testul', tCopy:'Copiază linkul', tSave:'Salvează', tNew:'Test nou, gol', tRemove:'Scoate din test',
+  tCopied:'Linkul este copiat. Trimite-l elevilor: când îl deschid, pornește direct acest test.',
+  tCopyFail:'Nu s-a putut copia. Selectează linkul și copiază-l manual:',
+  tSaved:'Salvat pe acest calculator; îl găsești la „Testele mele salvate”.', tMine:'Testele mele salvate', tLoad:'Deschide', tDel:'Șterge',
+  tDelAsk:n=>`Sigur ștergi acest test salvat: ${n}?`, tUntitled:'Test fără titlu', tagMus:'mușchi', tagBone:'os',
+  qCustom:n=>`Testul profesorului: ${n}`, qProg:(i,n)=>`Întrebarea ${i} din ${n}`, qFinish:'Rezultatul', qDone:'Testul s-a terminat!',
+  qMissed:'Merită să le mai repeți:', qAllGood:'Le-ai găsit pe toate, bravo!', qAgain:'Din nou',
   note1:`Vederea atlas: modelul ${A_ECO}, ${LIC_BYSA4}. Baza ambelor modele: BodyParts3D și Z-Anatomy.`,
-  note2:`Modelul RMN: din imagini RMN reale (BodyParts3D, © The Database Center for Life Science, ${LIC_JP}), completat cu modelele Z-Anatomy (Gauthier Kervyn, ${LIC_BYSA4}). Prelucrare: ${A_BE} (MIT).`,
+  note2:`Modelul RMN și organele interne: din imagini RMN reale (BodyParts3D, © The Database Center for Life Science, ${LIC_JP}), completat cu modelele Z-Anatomy (Gauthier Kervyn, ${LIC_BYSA4}). Prelucrare: ${A_BE} (MIT).`,
   note3:'Straturile au fost calculate automat pe baza modelului, de aceea la unii mușchi pot diferi de clasificarea din manual. Textele în limba română sunt traduse din maghiară și ar trebui verificate de un profesor de biologie.'}
 };
 const LANG_KEY='izomatlasz-lang';
@@ -436,16 +495,45 @@ const base=n=>n.replace(/\b(left|right) /,'').replace(/ of (left|right)\b/,'').r
 const CONN=/tendon|ligament|membrane|retinaculum|fascia|tract|cartilage/;
 const byId={}; Object.keys(MUS).forEach(k=>{MUS[k].id=k;byId[k]=[];});
 const bById={}; Object.keys(BONES).forEach(k=>{BONES[k].id=k;bById[k]=[];});
-const muscles=[], bones=[];
-const state={sys:'mus',peel:0,ghost:true,skel:true,skelOp:1,explode:0,sel:null,selMesh:null,selPart:null,hover:null,hoverMesh:null,
+const oById={}; Object.keys(ORGANS).forEach(k=>{ORGANS[k].id=k;oById[k]=[];});
+const muscles=[], bones=[], organs=[];
+// a csontváz átlátszósága rendszerenként külön: szervek nézetben alapból halvány, hogy a bordák ne takarjanak
+const state={sys:'mus',peel:0,ghost:true,skel:true,skelOpBy:{mus:1,org:.25},explode:0,sel:null,selMesh:null,selPart:null,hover:null,hoverMesh:null,
   hidden:new Set(),solo:null,openReg:new Set(),openItem:new Set(),
-  mode:'explore',q:null,score:0,tries:0,hist:[],locked:false,fb:null};
-// az éppen nézett rendszer (izmok vagy csontok) adatai
+  mode:'explore',q:null,score:0,tries:0,hist:[],locked:false,fb:null,
+  run:null,runIdx:0,res:[],done:false};
+const skelOp=()=>state.skelOpBy[state.sys]??1;
+// az éppen nézett rendszer (izmok, csontok vagy belső szervek) adatai
 const isBone=()=>state.sys==='bone';
-const DATA=()=>isBone()?BONES:MUS;
-const BY=()=>isBone()?bById:byId;
-const defSel=()=>isBone()?'femur':'bic';
-const ofSys=o=>!!o.userData.bone===isBone();
+const isOrg=()=>state.sys==='org';
+const SYSK={mus:'Mus',bone:'Bone',org:'Org'};
+// rendszer szerint (nem csak az éppen nézett): a tanári kvízsorban izmok, csontok és szervek vegyesen lehetnek
+const dataOf=s=>s==='bone'?BONES:s==='org'?ORGANS:MUS;
+const byOf=s=>s==='bone'?bById:s==='org'?oById:byId;
+const DATA=()=>dataOf(state.sys);
+const BY=()=>byOf(state.sys);
+const defSel=()=>isBone()?'femur':isOrg()?'heart':'bic';
+const sysOfObj=o=>o.userData.bone?'bone':o.userData.organ?'org':'mus';
+const ofSys=o=>sysOfObj(o)===state.sys;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- Tanári kvízsor: tárolás és megosztható link ----------
+   Egy kérdés kulcsa „m.bic” (izom) vagy „b.femur” (csont). A link: …#kviz=m.bic,b.femur&cim=A%20kar%20izmai */
+const SYS_OF={m:'mus',b:'bone',o:'org'}, ABBR={mus:'m',bone:'b',org:'o'};
+const itemKey=(s,id)=>ABBR[s]+'.'+id;
+const parseItem=k=>{const i=String(k).indexOf('.'), s=SYS_OF[String(k).slice(0,i)], id=String(k).slice(i+1); return s&&dataOf(s)[id]?{s,id}:null;};
+const DRAFT_KEY='izomatlasz-kviz', SAVED_KEY='izomatlasz-kvizek';
+const loadJSON=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d;}catch(e){return d;}};
+const saveJSON=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}};
+const cleanQuiz=c=>({name:String(c&&c.name||'').slice(0,80),items:[...new Set((c&&c.items||[]).filter(k=>parseItem(k)))]});
+let custom=cleanQuiz(loadJSON(DRAFT_KEY,null));
+const saveDraft=()=>saveJSON(DRAFT_KEY,custom);
+function quizLink(c){const p=new URLSearchParams(); p.set('kviz',c.items.join(',')); if(c.name)p.set('cim',c.name); return location.href.split('#')[0]+'#'+p.toString();}
+function quizFromHash(){
+  const p=new URLSearchParams(location.hash.slice(1)), q=p.get('kviz'); if(!q)return null;
+  const c=cleanQuiz({name:p.get('cim'),items:q.split(',')}); return c.items.length?c:null;
+}
+let pendingRun=quizFromHash();
 
 const ILLU={value:0};
 // atlasz-illusztráció: egységes narancsvörös izmok, ezüstfehér inak és pólyák
@@ -468,7 +556,10 @@ function colorFor(id,name){
 const loader=new THREE.GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 // az MRI-modell csontvázából hiányzik a keresztcsont: a sacrum.glb az atlasz-modellé, az MRI-modell helyére illesztve
 // az atlasz-modellből hiányzó nyelvcsont az atlas-extra.glb-ben van: az MRI-modellé, az atlasz helyére illesztve
-const BODY_FILES={atlas:[['models/ecorche.glb',.98],['models/atlas-extra.glb',.02]],real:[['models/anatomy.glb',.75],['models/skeleton.glb',.22],['models/sacrum.glb',.03]]};
+// a belső szervek (organs.glb) a BodyParts3D-ből valók, BodyParts3D-koordinátában (mm): az MRI-modellbe közvetlenül illenek,
+// az atlaszba az ATLAS_FROM_BP3D mátrixszal kerülnek (tools/fit-atlas.mjs: 53 közös törzscsont, 1,8 mm átlagos eltérés)
+const BODY_FILES={atlas:[['models/ecorche.glb',.84],['models/atlas-extra.glb',.01],['models/organs.glb',.15]],real:[['models/anatomy.glb',.66],['models/skeleton.glb',.19],['models/sacrum.glb',.02],['models/organs.glb',.13]]};
+const ATLAS_FROM_BP3D=[0.0009992123,4.119274e-9,5.418034e-8,0,5.418544e-8,-0.000001247425,-0.0009992116,0,-4.051632e-9,0.0009992116,-0.000001247425,0,0.00008221097,0.07930606,-0.07784401,1];
 const BODIES={};
 function loadFiles(kind){
   const files=BODY_FILES[kind], prog=files.map(()=>0);
@@ -481,7 +572,20 @@ const denorm=g=>{const a=g.attributes.position; if(!a.normalized)return; const a
   const n=a.count, f=new Float32Array(n*3);
   for(let i=0;i<n;i++){f[3*i]=Math.max(a.getX(i)*k,-1);f[3*i+1]=Math.max(a.getY(i)*k,-1);f[3*i+2]=Math.max(a.getZ(i)*k,-1);}
   g.setAttribute('position',new THREE.BufferAttribute(f,3)); g.computeBoundingSphere(); g.computeBoundingBox();};
-function newBody(kind,group){const b={kind,group,muscles:[],bones:[],byId:{},bById:{}};Object.keys(MUS).forEach(k=>b.byId[k]=[]);Object.keys(BONES).forEach(k=>b.bById[k]=[]);if(group.parent!==offG)offG.add(group);return b;}
+function newBody(kind,group){const b={kind,group,muscles:[],bones:[],organs:[],byId:{},bById:{},oById:{}};Object.keys(MUS).forEach(k=>b.byId[k]=[]);Object.keys(BONES).forEach(k=>b.bById[k]=[]);Object.keys(ORGANS).forEach(k=>b.oById[k]=[]);if(group.parent!==offG)offG.add(group);return b;}
+// belső szervek: minden darab saját anyagot kap (egyenként kiemelhető), nedves, enyhén fényes felülettel
+function addOrgans(b,O,parent){
+  O.scene.traverse(o=>{
+    if(!o.isMesh)return; denorm(o.geometry);
+    const name=String((o.userData&&o.userData.name)||o.name.replace(/_/g,' ')).toLowerCase(), r=window.organMatch(name);
+    if(!r){o.visible=false;return;}
+    const col=new THREE.Color(ORGANS[r[0]].color).convertSRGBToLinear();
+    o.material=new THREE.MeshPhysicalMaterial({color:col,roughness:.42,clearcoat:.55,clearcoatRoughness:.3,metalness:0,envMapIntensity:.6});
+    o.userData={organ:true,id:r[0],name,part:r[1],partRo:r[2],ord:r[3],side:sideOf(name),base:col.clone()};
+    b.organs.push(o); b.oById[r[0]].push(o);
+  });
+  parent.add(O.scene);
+}
 const sideOf=name=>/\bleft\b/i.test(name)?'L':/\bright\b/i.test(name)?'R':null;
 function addMuscle(b,o,name,id,part,layer,conn,material,baseCol){
   o.material=material;
@@ -496,8 +600,9 @@ function addBone(b,o,rawName,mat){
   o.userData={bone:true,id:r?r[0]:null,name,part:r?r[1]:null,partRo:r?r[2]:null,ord:r?r[3]:0,side:sideOf(name),base:o.material.color.clone()};
   b.bones.push(o); if(r)b.bById[r[0]].push(o);
 }
-function buildReal([A,S,X]){
+function buildReal([A,S,X,O]){
   const b=newBody('real',root);
+  if(O)addOrgans(b,O,root);
   const boneMat=new THREE.MeshPhysicalMaterial({color:0xe8dcc2,roughness:.6,clearcoat:.1,metalness:0,envMapIntensity:.5});
   // a BodyParts3D-ben a nyelvcsont kétszer szerepel (azonos másolat, villódzna): a másodikat elrejtjük
   S.scene.traverse(o=>{if(o.isMesh){if(/hyoid.bone.\(2\)/i.test(o.name)){o.visible=false;return;}denorm(o.geometry);addBone(b,o,o.name.replace(/_/g,' '),boneMat);}});
@@ -549,8 +654,9 @@ function atlasMaterial(o){
   m.customProgramCacheKey=()=>'atlas';
   return m;
 }
-function buildAtlas([G,X]){
+function buildAtlas([G,X,O]){
   const g=new THREE.Group(); const b=newBody('atlas',g);
+  if(O){const og=new THREE.Group(); og.matrixAutoUpdate=false; og.matrix.fromArray(ATLAS_FROM_BP3D); g.add(og); addOrgans(b,O,og);}
   const boneMat=new THREE.MeshPhysicalMaterial({color:0xffffff,vertexColors:true,roughness:.45,clearcoat:.4,clearcoatRoughness:.3,metalness:0,envMapIntensity:.6});
   g.add(G.scene); if(X)g.add(X.scene); g.updateMatrixWorld(true);
   // a koponyán nem mutatjuk a lágy részeket (orrporcok, fülkagyló, szemgolyó): igazi koponyán nincsenek, és így a két modell csontváza egyezik
@@ -582,15 +688,16 @@ function finishBody(b,src){
     const p0=new THREE.Vector3().applyMatrix4(inv), p1=d.clone().applyMatrix4(inv);
     m.userData.dir=p1.clone().sub(p0).normalize(); m.userData.unit=p1.sub(p0).length(); m.userData.pos0=m.position.clone();
   });
-  b.bones.forEach(m=>{m.userData.center=new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3());});
+  b.bones.concat(b.organs).forEach(m=>{m.userData.center=new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3());});
   b.nM=Object.values(b.byId).filter(a=>a.length).length;
   b.nB=Object.values(b.bById).filter(a=>a.length).length;
   b.nBp=Object.values(b.bById).reduce((s,a)=>s+a.length,0);
+  b.nO=Object.values(b.oById).filter(a=>a.length).length;
   return b;
 }
 function countTxt(){
   const b=BODIES[activeKind]; if(!b)return '';
-  return isBone()?t('countBone',b.nB,b.nBp):t('countMus',b.nM,b.muscles.length);
+  return isBone()?t('countBone',b.nB,b.nBp):isOrg()?t('countOrg',b.nO,b.organs.length):t('countMus',b.nM,b.muscles.length);
 }
 const BUILD={atlas:buildAtlas,real:buildReal};
 let activeKind=null, loadingKind=null;
@@ -598,16 +705,19 @@ function useBody(kind){
   if(activeKind===kind||loadingKind)return;
   const go=b=>{
     Object.values(BODIES).forEach(x=>x.group.visible=x===b);
-    muscles.length=0; muscles.push(...b.muscles); bones.length=0; bones.push(...b.bones);
+    muscles.length=0; muscles.push(...b.muscles); bones.length=0; bones.push(...b.bones); organs.length=0; organs.push(...b.organs);
     Object.keys(byId).forEach(k=>byId[k]=b.byId[k]);
     Object.keys(bById).forEach(k=>bById[k]=b.bById[k]);
+    Object.keys(oById).forEach(k=>oById[k]=b.oById[k]);
     Object.keys(sideCache).forEach(k=>delete sideCache[k]);
     activeKind=kind; state.look=kind; state.hover=null; state.hoverMesh=null;
     VIEWS.y=b.ctr.y; VIEWS.z=b.ctr.z; setPivot(b.ctr);
     if(!state.camInit){state.camInit=1;turn.spin=-0.28;applyTurn();controls.target.set(0,b.ctr.y,b.ctr.z);camera.position.set(0,b.ctr.y+0.12,b.ctr.z+3.6);controls.update();}
     $('count').textContent=countTxt();
     setLook(kind); renderList();
-    if(state.mode==='quiz')nextQ(); else select(state.sel&&BY()[state.sel]&&BY()[state.sel].length?state.sel:defSel());
+    if(pendingRun){const r=pendingRun; pendingRun=null; setMode('quiz',r);}
+    else if(state.mode==='quiz'){if(state.run){applyAll();renderQuiz();}else nextQ();}
+    else select(state.sel&&BY()[state.sel]&&BY()[state.sel].length?state.sel:defSel());
   };
   document.querySelectorAll('#look button').forEach(x=>x.classList.toggle('on',x.dataset.look===kind));
   if(BODIES[kind])return go(BODIES[kind]);
@@ -633,10 +743,11 @@ const WHITE=new THREE.Color(1,1,1), BLACK=new THREE.Color(0,0,0), HOVER=new THRE
 const strongSel=m=>state.selMesh===m||(!!state.selPart&&m.userData.part===state.selPart);
 function accent(){return new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()||'#0b7a83');}
 function applyAll(){
-  const acc=accent(), boneMode=isBone();
+  const acc=accent(), boneMode=isBone(), orgMode=isOrg(), so=skelOp();
+  const hu=state.hoverMesh&&state.hoverMesh.userData;
   muscles.forEach(m=>{
     const u=m.userData, mat=m.material;
-    if(boneMode){m.visible=false;u.pick=false;return;}
+    if(boneMode||orgMode){m.visible=false;u.pick=false;return;}
     const vis=isVisible(m);
     const ghost=!vis&&state.ghost&&!state.solo&&!state.hidden.has(u.id)&&u.layer<state.peel;
     m.visible=vis||ghost; u.pick=vis;
@@ -650,10 +761,10 @@ function applyAll(){
   bones.forEach(m=>{
     const u=m.userData, mat=m.material;
     if(!boneMode){
-      // izom-nézetben a csontváz csak háttér: nem kattintható, átlátszósága állítható
+      // izom- és szerv-nézetben a csontváz csak háttér: nem kattintható, átlátszósága állítható
       m.visible=state.skel; u.pick=false;
-      const tr=state.skelOp<1; if(mat.transparent!==tr){mat.transparent=tr;mat.needsUpdate=true;}
-      mat.opacity=state.skelOp; mat.depthWrite=!tr;
+      const tr=so<1; if(mat.transparent!==tr){mat.transparent=tr;mat.needsUpdate=true;}
+      mat.opacity=so; mat.depthWrite=!tr;
       mat.color.copy(u.base); mat.emissive.copy(BLACK); mat.emissiveIntensity=0;
       return;
     }
@@ -666,8 +777,16 @@ function applyAll(){
     mat.color.copy(u.base); if(sel)mat.color.lerp(acc,strong?.9:.3);
     mat.emissive.copy(sel?acc:BLACK); mat.emissiveIntensity=sel?(strong?.45:.06):0;
     // az egér alatti csont és a másik oldali párja (pl. mindkét combcsont, mindkét 4. borda) kék
-    const hu=state.hoverMesh&&state.hoverMesh.userData;
     if(hu&&u.id===hu.id&&u.part===hu.part){mat.color.copy(HOVER); mat.emissive.copy(HOVER); mat.emissiveIntensity=state.hoverMesh===m?.2:.16;}
+  });
+  organs.forEach(m=>{
+    const u=m.userData, mat=m.material;
+    if(!orgMode){m.visible=false;u.pick=false;return;}
+    const vis=state.solo?u.id===state.solo:!state.hidden.has(u.id); m.visible=vis; u.pick=vis;
+    const sel=state.sel===u.id, partMode=!!(state.selPart||state.selMesh), strong=sel&&(!partMode||strongSel(m));
+    mat.color.copy(u.base); if(sel)mat.color.lerp(acc,strong?.75:.3);
+    mat.emissive.copy(sel?acc:BLACK); mat.emissiveIntensity=sel?(strong?.35:.06):0;
+    if(hu&&u.id===hu.id&&u.part===hu.part){mat.color.lerp(HOVER,.6); mat.emissive.copy(HOVER); mat.emissiveIntensity=state.hoverMesh===m?.18:.12;}
   });
   const k=state.explode/100*.09;
   muscles.forEach(m=>{const u=m.userData;if(u.dir)m.position.copy(u.pos0).addScaledVector(u.dir,k*u.unit*(1+(3-u.layer)*0.8));});
@@ -675,7 +794,7 @@ function applyAll(){
   $('peeldesc').textContent=state.solo?t('soloTxt'):t('peel')[state.peel];
   $('resetall').disabled=!state.hidden.size&&!state.solo;
 }
-function minLayer(id){return isBone()?0:Math.min(...byId[id].map(m=>m.userData.layer));}
+function minLayer(id){return state.sys!=='mus'?0:Math.min(...byId[id].map(m=>m.userData.layer));}
 function setLook(l){
   const at=l==='atlas';
   renderer.toneMappingExposure=at?1.05:1.0; key.intensity=at?2.1:1.7; hemi.intensity=at?.5:.25; rim.intensity=at?1.0:1.1;
@@ -711,6 +830,7 @@ function bestSideRest(id,key){
   const rc=new THREE.Raycaster();
   let cand;
   if(isBone()) cand=bones.filter(m=>!state.hidden.has(m.userData.id));
+  else if(isOrg()) cand=organs.filter(m=>!state.hidden.has(m.userData.id));
   else{const ml=Math.min(state.peel,minLayer(id)); cand=muscles.filter(m=>m.userData.layer>=ml&&!state.hidden.has(m.userData.id)).concat(bones);}
   let best='front',bs=-1;
   for(const [name,d] of Object.entries(SIDES)){
@@ -740,10 +860,11 @@ function focusOn(id,part){
 
 /* ---------- Jobb sáv: adatlap vagy kvíz ---------- */
 function select(id,mesh,part){state.sel=id; state.selMesh=mesh||null; state.selPart=part||null; applyAll(); renderSide(); syncList();}
-function renderSide(){state.mode==='quiz'?renderQuiz():renderCard();}
+function renderSide(){state.mode==='quiz'?renderQuiz():state.mode==='teach'?renderTeach():renderCard();}
 function infoHTML(d){
   const fact=L(d,'fact');
   const factHTML=fact?`<div class="sect"><p class="lab">${t('good')}</p><p>${fact}</p></div>`:'';
+  if(isOrg()) return `<div class="sect"><p class="lab">${t('orgWhat')}</p><p>${L(d,'fn')}</p></div>${factHTML}`;
   if(isBone()) return `<div class="sect"><p class="lab">${t('boneWhat')}</p><p>${L(d,'fn')}</p></div>
    ${d.art?`<div class="sect"><p class="lab">${t('boneArt')}</p><p>${L(d,'art')}</p></div>`:''}${factHTML}`;
   return `<div class="sect"><p class="lab">${t('what')}</p><p>${L(d,'fn')}</p></div>
@@ -751,7 +872,7 @@ function infoHTML(d){
 }
 function renderCard(){
   const el=$('card'), d=DATA()[state.sel], bone=isBone();
-  if(!d){el.innerHTML=`<h2>${t(bone?'pickBone':'pickMus')}</h2><p style="color:var(--muted)">${t(bone?'pickBoneP':'pickMusP')}</p>`;return;}
+  if(!d){const k=SYSK[state.sys]; el.innerHTML=`<h2>${t('pick'+k)}</h2><p style="color:var(--muted)">${t('pick'+k+'P')}</p>`;return;}
   const u=state.selMesh&&state.selMesh.userData;
   let partHTML='';
   if(u) partHTML=`<div class="part">${t('clicked')} <b>${partTxt(u)||L(d,'n').toLowerCase()}</b>${u.side?`, ${sideTxt(u)}`:''}<span class="latin">${u.name}</span></div>`;
@@ -760,8 +881,9 @@ function renderCard(){
     const oneSide=new Set(ms.map(m=>m.userData.side)).size===1;
     if(u0) partHTML=`<div class="part">${t('chosen')} <b>${partTxt(u0)}</b>${oneSide&&u0.side?`, ${sideTxt(u0)}`:''}</div>`;
   }
-  const tags=`<span class="tag">${regName(d.reg)}</span>`+(bone
-    ?`<span class="tag">${BKIND[d.kind][lang==='ro'?1:0]}</span>`
+  const tags=`<span class="tag">${regName(d.reg)}</span>`+(isOrg()
+    ?`<span class="tag">${OSYS[d.sys][lang==='ro'?1:0]}</span>`
+    :bone?`<span class="tag">${BKIND[d.kind][lang==='ro'?1:0]}</span>`
     :`<span class="tag">${t('layers')[minLayer(d.id)]}</span>${d.conn?`<span class="tag">${t('conn')}</span>`:''}`);
   el.innerHTML=`<h2>${L(d,'n')}</h2><div class="latin">${d.la}</div>
    ${partHTML}
@@ -772,22 +894,87 @@ function renderCard(){
   $('a-solo').onclick=()=>{state.solo=state.solo?null:d.id;applyAll();renderCard();if(state.solo)focusOn(d.id);};
   $('a-hide').onclick=()=>{state.hidden.add(d.id);state.solo=null;select(null);};
 }
+const trackHTML=()=>`<div class="track" aria-hidden="true">${state.hist.map(h=>`<i class="${h?'g':'b'}"></i>`).join('')}${'<i></i>'.repeat(Math.max(0,(state.run?state.run.total:10)-state.hist.length))}</div>`;
+const runName=()=>esc(state.run.name||t('tUntitled'));
 function renderQuiz(){
-  const el=$('card'), q=DATA()[state.q]; if(!q)return;
+  const el=$('card');
+  if(state.run&&state.done){
+    const miss=state.res.filter(r=>!r.ok);
+    el.innerHTML=`<div class="quiz">
+      <p class="ask runhead">${t('qCustom',runName())}</p>
+      <p class="target">${t('qDone')}</p>
+      <div class="sect"><p class="score">${t('qScore',state.score,state.tries)}</p>${trackHTML()}</div>
+      <div class="sect">${miss.length?`<p class="lab">${t('qMissed')}</p><ul class="saved">${miss.map(r=>`<li><span>${L(dataOf(r.s)[r.id],'n')}</span></li>`).join('')}</ul>`:`<p>${t('qAllGood')}</p>`}</div>
+      <div class="acts"><button class="btn pri" id="q-again">${t('qAgain')}</button><button class="btn" id="q-exit">${t('qExit')}</button></div></div>`;
+    const r=state.run;
+    $('q-again').onclick=()=>setMode('quiz',{name:r.name,items:r.items});
+    $('q-exit').onclick=()=>setMode('explore');
+    return;
+  }
+  const q=DATA()[state.q]; if(!q)return;
   const fb=state.fb, qn=L(q,'n');
   el.innerHTML=`<div class="quiz">
+    ${state.run?`<p class="ask runhead">${t('qCustom',runName())} · ${t('qProg',state.runIdx,state.run.total)}</p>`:''}
     <p class="ask">${t('qAsk')}</p>
     <p class="target">${qn}</p>
     <p class="where">${regName(q.reg)}</p>
     ${fb?`<div class="fb ${fb.ok?'good':'bad'}"><strong>${fb.ok?t('qGood'):fb.skip?t('qSkipped'):t('qMiss')}</strong>${fb.ok?'':fb.skip?t('qShowSkip',qn.toLowerCase()):t('qShowMiss',L(DATA()[fb.got],'n'))}</div>`:''}
-    <div class="acts">${fb?`<button class="btn pri" id="q-next">${t('qNext')}</button>`:`<button class="btn" id="q-skip">${t('qSkip')}</button>`}</div>
-    <div class="sect"><p class="score">${t('qScore',state.score,state.tries)}</p>
-      <div class="track" aria-hidden="true">${state.hist.map(h=>`<i class="${h?'g':'b'}"></i>`).join('')}${'<i></i>'.repeat(Math.max(0,10-state.hist.length))}</div></div>
+    <div class="acts">${fb?`<button class="btn pri" id="q-next">${state.run&&!order.length?t('qFinish'):t('qNext')}</button>`:`<button class="btn" id="q-skip">${t('qSkip')}</button>`}</div>
+    <div class="sect"><p class="score">${t('qScore',state.score,state.tries)}</p>${trackHTML()}</div>
     ${fb?infoHTML(q):''}
     <div class="acts"><button class="btn" id="q-exit">${t('qExit')}</button></div></div>`;
   if($('q-next'))$('q-next').onclick=nextQ;
   if($('q-skip'))$('q-skip').onclick=()=>{if(state.locked)return;finish(false,null,true);};
   $('q-exit').onclick=()=>setMode('explore');
+}
+
+/* ---------- Tanári mód: a jobb sávban állítja össze a tanár a saját kérdéssorát ---------- */
+function renderTeach(){
+  const el=$('card'), c=custom, d=state.sel&&DATA()[state.sel];
+  const key=d&&itemKey(state.sys,d.id), inQ=!!key&&c.items.includes(key);
+  const items=c.items.map(parseItem), saved=loadJSON(SAVED_KEY,[]), has=items.length>0;
+  el.innerHTML=`<div class="teach">
+    <h2>${t('tTitle')}</h2>
+    <p class="muted">${t('tIntro')}</p>
+    <div class="pickbox">${d?`<div><b>${L(d,'n')}</b><span class="latin">${d.la}</span></div>
+      <button class="btn${inQ?'':' pri'}" id="t-add"${inQ?' disabled':''}>${inQ?t('tIn'):'+ '+t('tAdd')}</button>`:`<p class="muted">${t('tPick')}</p>`}</div>
+    <label class="lab" for="t-name">${t('tName')}</label>
+    <input class="search" id="t-name" maxlength="80" placeholder="${esc(t('tNamePh'))}" value="${esc(c.name)}">
+    <div class="sect"><p class="lab">${t('tItems',items.length)}</p>
+      ${has?`<ol class="qlist">${items.map((it,i)=>`<li><span>${L(dataOf(it.s)[it.id],'n')}<small>${t('tag'+SYSK[it.s])}</small></span><button class="x" data-rm="${i}" title="${t('tRemove')}" aria-label="${t('tRemove')}">×</button></li>`).join('')}</ol>`:`<p class="muted">${t('tEmpty')}</p>`}
+      <div class="acts">
+        <button class="btn pri" id="t-start"${has?'':' disabled'}>${t('tStart')}</button>
+        <button class="btn" id="t-copy"${has?'':' disabled'}>${t('tCopy')}</button>
+        <button class="btn" id="t-save"${has?'':' disabled'}>${t('tSave')}</button>
+        <button class="btn" id="t-new"${has||c.name?'':' disabled'}>${t('tNew')}</button>
+      </div>
+      <p class="tmsg" id="t-msg" aria-live="polite"></p>
+    </div>
+    ${saved.length?`<div class="sect"><p class="lab">${t('tMine')}</p><ul class="saved">${saved.map((s,i)=>`<li><span>${esc(s.name||t('tUntitled'))}<small>${s.items.length}</small></span><button class="btn" data-load="${i}">${t('tLoad')}</button><button class="x" data-del="${i}" title="${t('tDel')}" aria-label="${t('tDel')}">×</button></li>`).join('')}</ul></div>`:''}
+  </div>`;
+  const msg=h=>{$('t-msg').innerHTML=h;};
+  const redo=()=>{saveDraft();renderTeach();};
+  if($('t-add'))$('t-add').onclick=()=>{c.items.push(key);redo();};
+  $('t-name').oninput=e=>{c.name=e.target.value.slice(0,80);saveDraft();$('t-new').disabled=!c.items.length&&!c.name;};
+  el.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{c.items.splice(+b.dataset.rm,1);redo();});
+  $('t-start').onclick=()=>setMode('quiz',{name:c.name,items:c.items.slice()});
+  $('t-copy').onclick=()=>{
+    const link=quizLink(c);
+    const fail=()=>{msg(`${t('tCopyFail')}<input class="search" readonly value="${esc(link)}">`); const i=$('t-msg').querySelector('input'); i.focus(); i.select();};
+    if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(link).then(()=>msg(t('tCopied')),fail); else fail();
+  };
+  $('t-save').onclick=()=>{
+    const list=loadJSON(SAVED_KEY,[]), entry={name:c.name,items:c.items.slice()};
+    const i=list.findIndex(s=>s.name===c.name); if(i>=0)list[i]=entry; else list.push(entry);
+    saveJSON(SAVED_KEY,list); renderTeach(); msg(t('tSaved'));
+  };
+  $('t-new').onclick=()=>{c.name='';c.items=[];redo();};
+  el.querySelectorAll('[data-load]').forEach(b=>b.onclick=()=>{const s=loadJSON(SAVED_KEY,[])[+b.dataset.load]; if(!s)return; custom=cleanQuiz(s); saveDraft(); renderTeach();});
+  el.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{
+    const list=loadJSON(SAVED_KEY,[]), s=list[+b.dataset.del]; if(!s)return;
+    if(!confirm(t('tDelAsk',s.name||t('tUntitled'))))return;
+    list.splice(+b.dataset.del,1); saveJSON(SAVED_KEY,list); renderTeach();
+  });
 }
 
 /* ---------- Lista ---------- */
@@ -805,7 +992,7 @@ function renderList(){
   // mindkét nyelven és latinul is lehet keresni, a részek nevére is
   const nameHay=d=>norm([d.hu,d.ro&&d.ro.n,d.la].join(' '));
   const partHay=d=>norm(by[d.id].map(m=>[m.userData.part,m.userData.partRo,m.userData.name].join(' ')).join(' '));
-  (isBone()?window.BONE_REGIONS:window.REGIONS).forEach(([rk])=>{
+  (isBone()?window.BONE_REGIONS:isOrg()?window.ORGAN_REGIONS:window.REGIONS).forEach(([rk])=>{
     const items=Object.values(DATA()).filter(d=>d.reg===rk&&by[d.id].length&&(!q||nameHay(d).includes(q)||partHay(d).includes(q)));
     if(!items.length)return;
     const open=!!q||state.openReg.has(rk);
@@ -842,7 +1029,7 @@ function renderList(){
     });
     sec.append(head,ul); wrap.appendChild(sec);
   });
-  if(!wrap.children.length)wrap.innerHTML=`<p style="color:var(--muted);margin:8px 0">${t(isBone()?'noMatchBone':'noMatchMus')}</p>`;
+  if(!wrap.children.length)wrap.innerHTML=`<p style="color:var(--muted);margin:8px 0">${t('noMatch'+SYSK[state.sys])}</p>`;
   markList();
 }
 function openReg(rk,on){
@@ -864,67 +1051,90 @@ function markList(){
 // a kiválasztott elem csoportja és része kinyílik a listában
 function syncList(){
   const d=state.sel&&DATA()[state.sel];
-  if(d&&state.mode==='explore'){openReg(d.reg,true); if(curPart())openItem(d.id,true);}
+  if(d&&state.mode!=='quiz'){openReg(d.reg,true); if(curPart())openItem(d.id,true);}
   markList();
 }
 $('search').addEventListener('input',renderList);
 
 /* ---------- Vezérlők ---------- */
-document.querySelectorAll('#peel button').forEach(b=>b.onclick=()=>{state.peel=+b.dataset.p;state.solo=null;applyAll();if(state.mode==='explore')renderCard();});
+document.querySelectorAll('#peel button').forEach(b=>b.onclick=()=>{state.peel=+b.dataset.p;state.solo=null;applyAll();if(state.mode!=='quiz')renderSide();});
 $('ghost').onchange=e=>{state.ghost=e.target.checked;applyAll();};
 $('skel').onchange=e=>{state.skel=e.target.checked;applyAll();};
-$('skelop').oninput=e=>{state.skelOp=+e.target.value/100;applyAll();};
+$('skelop').oninput=e=>{state.skelOpBy[state.sys]=+e.target.value/100;applyAll();};
 $('explode').oninput=e=>{state.explode=+e.target.value;applyAll();};
 document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>goView(b.dataset.v));
-$('resetall').onclick=()=>{state.hidden.clear();state.solo=null;applyAll();markList();if(state.mode==='explore')renderCard();};
+$('resetall').onclick=()=>{state.hidden.clear();state.solo=null;applyAll();markList();if(state.mode!=='quiz')renderSide();};
 
 /* ---------- Kvíz ---------- */
 let order=[];
 // kvízkérdés csak olyan lehet, ami a betöltött modellben megvan
 const quizPool=()=>Object.values(DATA()).filter(d=>d.full&&BY()[d.id].length).map(d=>d.id);
 function nextQ(){
-  if(!order.length)order=quizPool().sort(()=>Math.random()-.5);
-  while(order.length&&!BY()[order[order.length-1]].length)order.pop();
-  if(!order.length)return;
-  state.q=order.pop(); state.fb=null; state.locked=false; state.sel=null; state.selMesh=null; state.selPart=null;
-  state.peel=minLayer(state.q); state.hidden.clear(); state.solo=null; applyAll();
+  if(state.run){
+    // tanári kvízsor: minden kérdés egyszer, a végén összesítés; ha csontra kérdez, átvált csont-nézetre
+    if(!order.length){state.done=true; state.q=null; state.fb=null; state.sel=null; state.selMesh=null; state.selPart=null; applyAll(); renderQuiz(); return;}
+    const it=order.pop(); state.runIdx++;
+    if(it.s!==state.sys)setSys(it.s,true);
+    state.q=it.id;
+  }else{
+    if(!order.length)order=quizPool().sort(()=>Math.random()-.5);
+    while(order.length&&!BY()[order[order.length-1]].length)order.pop();
+    if(!order.length)return;
+    state.q=order.pop();
+  }
+  state.fb=null; state.locked=false; state.sel=null; state.selMesh=null; state.selPart=null;
+  state.peel=minLayer(state.q); state.hidden.clear(); state.solo=null; applyAll(); markList();
   goView(bestSide(state.q),3.6); renderQuiz();
 }
 function finish(ok,got,skip){
-  state.locked=true; state.tries++; if(ok)state.score++; state.hist.push(ok); if(state.hist.length>10)state.hist.shift();
+  state.locked=true; state.tries++; if(ok)state.score++; state.hist.push(ok); if(!state.run&&state.hist.length>10)state.hist.shift();
+  state.res.push({s:state.sys,id:state.q,ok});
   state.fb={ok,got,skip}; state.sel=state.q; state.selMesh=null; state.selPart=null; applyAll(); if(!ok)focusOn(state.q); renderQuiz();
 }
-function setMode(m){
+// run: tanári kvízsor ({name, items}); nélküle a kvíz véletlen sorrendben kérdez a teljes adatlapos izmokból/csontokból
+function setMode(m,run){
   state.mode=m;
-  $('mode-explore').classList.toggle('on',m==='explore'); $('mode-quiz').classList.toggle('on',m==='quiz');
+  ['explore','quiz','teach'].forEach(k=>$('mode-'+k).classList.toggle('on',m===k));
   document.querySelector('.left').style.opacity=m==='quiz'?.55:1;
-  if(m==='quiz'){state.score=0;state.tries=0;state.hist=[];order=[];nextQ();}
-  else{state.peel=0;state.fb=null;applyAll();select(defSel());}
+  state.res=[]; state.done=false; state.runIdx=0;
+  if(m==='quiz'){
+    state.score=0;state.tries=0;state.hist=[];
+    order=run?run.items.map(parseItem).filter(it=>it&&byOf(it.s)[it.id].length).sort(()=>Math.random()-.5):[];
+    state.run=run?{name:run.name,items:run.items.slice(),total:order.length}:null;
+    nextQ();
+  }
+  else{state.run=null;state.peel=0;state.fb=null;applyAll();select(m==='teach'&&state.sel?state.sel:defSel());}
 }
 $('mode-explore').onclick=()=>{if(state.mode!=='explore')setMode('explore');};
-$('mode-quiz').onclick=()=>{if(state.mode!=='quiz')setMode('quiz');};
+$('mode-quiz').onclick=()=>{if(state.mode!=='quiz'||state.run)setMode('quiz');};
+$('mode-teach').onclick=()=>{if(state.mode!=='teach')setMode('teach');};
 
 /* ---------- Izmok vagy csontok ---------- */
-function setSys(s){
+// quiet: a tanári kvízsor váltja át (kérdés közben), ilyenkor a kvíz nem indul újra
+function setSys(s,quiet){
   if(state.sys===s)return;
+  if(!quiet&&state.mode==='quiz'&&state.run)return;   // tanári kvíz közben a sor dönti el, mit kérdez
   state.sys=s; state.hidden.clear(); state.solo=null; state.hover=null; state.hoverMesh=null; state.sel=null; state.selMesh=null; state.selPart=null; state.peel=0;
   state.openReg.clear(); state.openItem.clear();
   document.querySelectorAll('#sys button').forEach(x=>x.classList.toggle('on',x.dataset.sys===s));
-  ['sec-peel','sec-skel','sec-explode'].forEach(id=>$(id).hidden=s==='bone');
+  ['sec-peel','sec-explode'].forEach(id=>$(id).hidden=s!=='mus');
+  $('sec-skel').hidden=s==='bone'; $('skelop').value=Math.round(skelOp()*100);
   $('search').value=''; tip.hidden=true;
   applySysText(); renderList();
+  if(quiet)return;
   if(state.mode==='quiz')setMode('quiz'); else select(defSel());
 }
 document.querySelectorAll('#sys button').forEach(b=>b.onclick=()=>setSys(b.dataset.sys));
 
 /* ---------- Nyelvváltás ---------- */
 function applySysText(){
-  const bone=isBone();
-  $('listlab').textContent=t(bone?'listBone':'listMus');
+  const k=SYSK[state.sys];
+  $('listlab').textContent=t('list'+k);
   $('search').placeholder=t('search');
-  $('hint').textContent=t(bone?'hintBone':'hintMus');
-  $('resetall').textContent=t(bone?'resetBone':'resetMus');
+  $('hint').textContent=t('hint'+k);
+  $('resetall').textContent=t('reset'+k);
   $('count').textContent=countTxt();
+  document.querySelector('#sec-skel .lab').textContent=t(isOrg()?'skelLabOrg':'skelLab');
 }
 function applyLang(){
   document.documentElement.lang=lang; document.title=t('title');
@@ -954,7 +1164,7 @@ function wheelPoint(e){
   const r=renderer.domElement.getBoundingClientRect();
   ptr.set(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1);
   wheelRay.setFromCamera(ptr,camera);
-  const solid=muscles.concat(bones).filter(m=>m.visible&&(!m.material.transparent||m.material.opacity>.5));
+  const solid=muscles.concat(bones,organs).filter(m=>m.visible&&(!m.material.transparent||m.material.opacity>.5));
   const hit=wheelRay.intersectObjects(solid,false)[0];
   if(hit)return hit.point.clone();
   const n=camera.getWorldDirection(new THREE.Vector3());
@@ -983,8 +1193,8 @@ function pick(e){
   ptr.set(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1);
   ray.setFromCamera(ptr,camera);
   // csont-nézetben a nem azonosított részek (pl. porckorongok) is takarnak, csak nem kattinthatók
-  const cand=isBone()?bones.filter(m=>m.visible):muscles.filter(m=>m.userData.pick);
-  if(!isBone()&&state.skel&&state.skelOp>=.6)cand.push(...bones);
+  const cand=isBone()?bones.filter(m=>m.visible):isOrg()?organs.filter(m=>m.userData.pick):muscles.filter(m=>m.userData.pick);
+  if(!isBone()&&state.skel&&skelOp()>=.6)cand.push(...bones);
   // az átlátszóvá tett ínhüvelyen (külső ferde hasizom fehér része) átnézünk, ahogy a képen is
   const hit=ray.intersectObjects(cand,false).find(h=>{
     if(h.object.userData.midClip){const lp=h.object.worldToLocal(h.point.clone()).multiplyScalar(h.object.userData.uscale);if(Math.abs(lp.x)<.08&&lp.z>.05)return false;}
@@ -1015,7 +1225,7 @@ renderer.domElement.addEventListener('pointermove',e=>{
   if(e.buttons||e.pointerType!=='mouse')return;
   const now=performance.now(); if(now-lastMove<40)return; lastMove=now;
   const m=pick(e), id=m?m.userData.id:null;
-  const hm=isBone()?m:null;
+  const hm=state.sys!=='mus'?m:null;
   if(id!==state.hover||hm!==state.hoverMesh){state.hover=id;state.hoverMesh=hm;applyAll();}
   renderer.domElement.style.cursor=id?'pointer':'grab';
   if(m&&state.mode!=='quiz'){const r=stage.getBoundingClientRect();tip.hidden=false;
@@ -1029,7 +1239,9 @@ renderer.domElement.addEventListener('pointerup',e=>{
   if(state.mode==='quiz'){if(m&&!state.locked)finish(m.userData.id===state.q,m.userData.id,false);return;}
   if(m)select(m.userData.id,m);
 });
-window.addEventListener('keydown',e=>{if(e.key==='Escape'&&state.mode==='explore')select(null);});
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&state.mode!=='quiz'&&e.target.tagName!=='INPUT')select(null);});
+// ha a már nyitott oldalon nyitnak meg egy kvíz-linket, az is induljon el
+window.addEventListener('hashchange',()=>{const r=quizFromHash(); if(r&&activeKind&&!loadingKind)setMode('quiz',r); else if(r)pendingRun=r;});
 
 /* ---------- Render ---------- */
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
