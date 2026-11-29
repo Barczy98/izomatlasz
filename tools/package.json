@@ -1,0 +1,17 @@
+{
+  "name": "izomatlasz-tools",
+  "private": true,
+  "type": "module",
+  "description": "A belső szervek modelljének előállítása a BodyParts3D OBJ-archívumból (models/organs.glb).",
+  "scripts": {
+    "organs": "node build-organs.mjs"
+  },
+  "dependencies": {
+    "@gltf-transform/core": "^4.1.0",
+    "@gltf-transform/extensions": "^4.1.0",
+    "@gltf-transform/functions": "^4.1.0",
+    "isosurface": "^1.0.0",
+    "meshoptimizer": "^0.22.0",
+    "yauzl": "^3.2.0"
+  }
+}
