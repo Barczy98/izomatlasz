@@ -3,7 +3,7 @@
 // és csak internet nélkül használja a mentett példányt. A nagy, ritkán változó fájlokat
 // (3D modellek, three.js, ikonok) a gyorsítótárból adja.
 // Ha a modellek vagy a könyvtárak változnak, növeld a VERSION számot, így a gépek újra letöltik őket.
-const VERSION = 'izomatlasz-v13';
+const VERSION = 'izomatlasz-v14';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
   'lib/three.min.js', 'lib/OrbitControls.js', 'lib/GLTFLoader.js', 'lib/meshopt_decoder.js',
