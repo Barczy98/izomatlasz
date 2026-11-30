@@ -92,9 +92,14 @@ const mat = doc.createMaterial('organ');
 let tris = 0;
 const byFile = new Map(); index.forEach((x) => { if (!byFile.has(x.file)) byFile.set(x.file, x); });
 function source(name) {
-  const one = index.find((x) => x.name === name);
-  if (one) return { file: one.file, parts: [one] };
+  // ha a szerv több elemi fájlból áll, az összeállítás az elsőbbségi: egy azonos nevű egyedi fájl lehet csak a fele
+  // (pl. a „cerebellum” fájl csak a kisagy egyik oldala)
   const parts = (ELEMS[name] || []).map((fj) => byFile.get(fj)).filter((x) => x && !SKIP.test(x.name));
+  const one = index.find((x) => x.name === name);
+  // két (vagy több) azonos nevű fél → az összeállítás kell; ha viszont van egész fájl és mellette más nevű rész (pl. a hasnyálmirigy
+  // „állománya”), az egymásra lógna, ezért ilyenkor az egész fájl marad
+  if (parts.length > 1 && (!one || parts.every((p) => p.name === name))) return { file: 'FJ×' + parts.length, parts };
+  if (one) return { file: one.file, parts: [one] };
   return parts.length ? { file: 'FJ×' + parts.length, parts } : null;
 }
 function merge(parts) {
@@ -143,6 +148,12 @@ function makeGrid(lo, hi, VX) {
 async function surfaceOf(G, mask, blur) {
   const { marchingCubes } = (await import('isosurface')).default;
   const { nx, ny, nz, N, lo, VX } = G;
+  // a térfogat belsejében maradt üregeket kitöltjük (különben belső héjak keletkeznének, pl. a szív kamráiban)
+  { const seen = new Uint8Array(N), q = [];
+    for (let z = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) if (!x || !y || !z || x === nx - 1 || y === ny - 1 || z === nz - 1) { const i = (z * ny + y) * nx + x; if (!mask[i]) { seen[i] = 1; q.push(i); } }
+    while (q.length) { const i = q.pop(), x = i % nx, y = ((i / nx) | 0) % ny, z = (i / (nx * ny)) | 0;
+      for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const X = x + dx, Y = y + dy, Z = z + dz; if (X < 0 || Y < 0 || Z < 0 || X >= nx || Y >= ny || Z >= nz) continue; const j = (Z * ny + Y) * nx + X; if (!seen[j] && !mask[j]) { seen[j] = 1; q.push(j); } } }
+    mask = mask.map((v, i) => (v || !seen[i] ? 1 : 0)); }
   let f = Float32Array.from(mask);
   for (let it = 0; it < blur; it++) { // simítás 3×3×3-as átlaggal
     const g = new Float32Array(N);
@@ -151,8 +162,15 @@ async function surfaceOf(G, mask, blur) {
   }
   const at = (x, y, z) => f[(Math.round(z) * ny + Math.round(y)) * nx + Math.round(x)] || 0;
   const r = marchingCubes([nx, ny, nz], (x, y, z) => 0.5 - at(x, y, z), [[0, 0, 0], [nx - 1, ny - 1, nz - 1]]);
-  const pos = new Float32Array(r.positions.length * 3); r.positions.forEach((p, i) => { for (let k = 0; k < 3; k++) pos[i * 3 + k] = lo[k] + p[k] * VX; });
-  const idx = new Uint32Array(r.cells.length * 3); r.cells.forEach((c, i) => { idx[i * 3] = c[0]; idx[i * 3 + 1] = c[1]; idx[i * 3 + 2] = c[2]; });
+  const pos0 = new Float32Array(r.positions.length * 3); r.positions.forEach((p, i) => { for (let k = 0; k < 3; k++) pos0[i * 3 + k] = lo[k] + p[k] * VX; });
+  const idx0 = new Uint32Array(r.cells.length * 3); r.cells.forEach((c, i) => { idx0[i * 3] = c[0]; idx0[i * 3 + 1] = c[1]; idx0[i * 3 + 2] = c[2]; });
+  // csak a fő felszín marad: a simítás után visszamaradt apró foszlányokat (a teljes 3%-a alatt) eldobjuk
+  const dd = dedupe({ pos: pos0, idx: idx0 }), nv = dd.pos.length / 3, par = Int32Array.from({ length: nv }, (_, i) => i);
+  const fnd = (x) => { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; };
+  for (let i = 0; i < dd.idx.length; i += 3) { const a = fnd(dd.idx[i]); par[fnd(dd.idx[i + 1])] = a; par[fnd(dd.idx[i + 2])] = a; }
+  const cnt = {}; for (let i = 0; i < nv; i++) { const r0 = fnd(i); cnt[r0] = (cnt[r0] || 0) + 1; }
+  const keep = dd.idx.filter((_, i) => cnt[fnd(dd.idx[i - (i % 3)])] >= nv * 0.03);
+  const { pos, idx } = compact(dd.pos, keep);
   // a háromszögek körüljárása kifelé nézzen: a normálisok átlagosan a középponttól elfelé mutassanak
   const c = [0, 1, 2].map((k) => { let s = 0; for (let i = k; i < pos.length; i += 3) s += pos[i]; return s / (pos.length / 3); }), nrm = normals(pos, idx);
   let dot = 0; for (let i = 0; i < pos.length; i += 3) dot += (pos[i] - c[0]) * nrm[i] + (pos[i + 1] - c[1]) * nrm[i + 1] + (pos[i + 2] - c[2]) * nrm[i + 2];

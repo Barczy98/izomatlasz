@@ -609,9 +609,11 @@ function buildReal([A,S,X,O]){
   if(X){X.scene.traverse(o=>{if(o.isMesh)addBone(b,o,o.name,boneMat);}); root.add(X.scene);}
   A.scene.traverse(o=>{if(o.isMesh)denorm(o.geometry);});
   root.add(S.scene); root.add(A.scene); root.updateMatrixWorld(true);
+  // a medencefenék néhány izma is kétszer szerepel azonos másolatban (egymáson villódzana): a második példányt elrejtjük
+  const DUP=/^(external anal sphincter|left coccygeus|left iliococcygeus|left pubococcygeus|left puborectalis|tendinous arch of levator ani) \(2\)/;
   A.scene.traverse(o=>{
     if(!o.isMesh)return;
-    let name=o.name.replace(/_/g,' '); if(LAYERS[name]===undefined)name=name.replace(/ \d+$/,'');
+    let name=o.name.replace(/_/g,' '); if(DUP.test(name)){o.visible=false;return;} if(LAYERS[name]===undefined)name=name.replace(/ \d+$/,'');
     const r=RULES.find(r=>r[0].test(base(name))); if(!r)return;
     const id=r[1], conn=CONN.test(name)||!!MUS[id].conn;
     const fr=fiberFrame(o); if(conn)fr.tendon=0;
@@ -743,7 +745,7 @@ const WHITE=new THREE.Color(1,1,1), BLACK=new THREE.Color(0,0,0), HOVER=new THRE
 const strongSel=m=>state.selMesh===m||(!!state.selPart&&m.userData.part===state.selPart);
 function accent(){return new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()||'#0b7a83');}
 function applyAll(){
-  const acc=accent(), boneMode=isBone(), orgMode=isOrg(), so=skelOp();
+  const acc=accent(), accLin=acc.clone().convertSRGBToLinear(), boneMode=isBone(), orgMode=isOrg(), so=skelOp();
   const hu=state.hoverMesh&&state.hoverMesh.userData;
   muscles.forEach(m=>{
     const u=m.userData, mat=m.material;
@@ -785,8 +787,8 @@ function applyAll(){
     const vis=state.solo?u.id===state.solo:!state.hidden.has(u.id); m.visible=vis; u.pick=vis;
     const sel=state.sel===u.id, partMode=!!(state.selPart||state.selMesh), strong=sel&&(!partMode||strongSel(m));
     // kijelölve a szerv megtartja a saját színét (a szív piros marad), csak türkiz derengést kap
-    mat.color.copy(u.base); if(sel)mat.color.lerp(acc,strong?.18:.08);
-    mat.emissive.copy(sel?acc:BLACK); mat.emissiveIntensity=sel?(strong?.22:.06):0;
+    // (a szervek színe lineáris térben van, ezért a kiemelőszínt is át kell alakítani, különben szürkésfehérre keveredik)
+    mat.color.copy(u.base); mat.emissive.copy(sel?accLin:BLACK); mat.emissiveIntensity=sel?(strong?.16:.05):0;
     if(hu&&u.id===hu.id&&u.part===hu.part){mat.color.lerp(HOVER,.6); mat.emissive.copy(HOVER); mat.emissiveIntensity=state.hoverMesh===m?.18:.12;}
   });
   const k=state.explode/100*.09;
