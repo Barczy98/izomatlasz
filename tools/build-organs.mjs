@@ -231,26 +231,56 @@ async function thorax() {
   // rekeszizom: oszloponként a legmagasabb pontja; a lyukakat a szomszédokból töltjük ki
   const D = ptsOf(named(/^diaphragm$/)), hm = new Float32Array(nx * ny).fill(-1e9);
   for (let i = 0; i < D.length; i += 3) { const x = Math.round((D[i] - lo[0]) / VX), y = Math.round((D[i + 1] - lo[1]) / VX); if (x >= 0 && y >= 0 && x < nx && y < ny) hm[y * nx + x] = Math.max(hm[y * nx + x], D[i + 2]); }
-  for (let it = 0; it < 12; it++) { const c = hm.slice(); for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { if (c[y * nx + x] > -1e8) continue; let m = -1e9; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < nx && Y < ny) m = Math.max(m, c[Y * nx + X]); } hm[y * nx + x] = m; } }
-  // szeletenként a bordakosár konvex burka
-  const hulls = []; for (let z = 0; z < nz; z++) { const zz = lo[2] + z * VX, sl = []; for (let i = 0; i < C.length; i += 3) if (Math.abs(C[i + 2] - zz) <= 8) sl.push([C[i], C[i + 1]]); hulls.push(hull2(sl)); }
+  // minden lyukat kitöltünk (ahol nem maradt érték, ott „lefolyt” a tüdő alja), aztán simítjuk, hogy sima kupola legyen
+  for (let left = 1; left;) { left = 0; const c = hm.slice(); for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { if (c[y * nx + x] > -1e8) continue; let m = -1e9; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < nx && Y < ny) m = Math.max(m, c[Y * nx + X]); } hm[y * nx + x] = m; if (m < -1e8) left = 1; } }
+  for (let it = 0; it < 6; it++) { const c = hm.slice(); for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { let s = 0, n = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < nx && Y < ny) { s += c[Y * nx + X]; n++; } } hm[y * nx + x] = s / n; } }
+  // szeletenként a bordakosár konvex burka – a csigolyák nélkül, így a tüdő nem nő a tövisnyúlványok mögé
+  const R = ptsOf(named(/(^(left|right) .*(rib|costal cartilage)$)|sternum|^xiphoid process$/));
+  const hulls = []; for (let z = 0; z < nz; z++) { const zz = lo[2] + z * VX, sl = []; for (let i = 0; i < R.length; i += 3) if (Math.abs(R[i + 2] - zz) <= 18) sl.push([R[i], R[i + 1]]); hulls.push(hull2(sl)); }
+  // a gerinc szeletenként: a csigolyatest eleje és közepe (x); mögötte a középvonal két oldalán nincs tüdő
+  const V = ptsOf(named(/thoracic vertebra$/)), spine = [];
+  for (let z = 0; z < nz; z++) { const zz = lo[2] + z * VX; let fy = 1e9, sx = 0, n = 0; for (let i = 0; i < V.length; i += 3) if (Math.abs(V[i + 2] - zz) <= 6) { fy = Math.min(fy, V[i + 1]); sx += V[i]; n++; } spine.push(n ? { fy, sx: sx / n } : null); }
+  for (let z = 0; z < nz; z++) if (!spine[z]) { let d = 1; while (!spine[z - d] && !spine[z + d] && d < nz) d++; spine[z] = { ...(spine[z - d] || spine[z + d]) }; }
   const mid = (() => { const S = ptsOf(named(/sternum/)); let s = 0; for (let i = 0; i < S.length; i += 3) s += S[i]; return s / (S.length / 3); })();
-  THORAX = { G, dBlock, hm, hulls, mid, hf, foot };
+  THORAX = { G, dBlock, hm, hulls, mid, hf, foot, spine };
   return THORAX;
 }
 async function lungMesh(side) {
-  const { G, dBlock, hm, hulls, mid, hf, foot } = await thorax(), { nx, ny, nz, N, lo, VX } = G;
+  const { G, dBlock, hm, hulls, mid, hf, foot, spine } = await thorax(), { nx, ny, nz, N, lo, VX } = G;
   const m = new Uint8Array(N);
   for (let z = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
     const X = lo[0] + x * VX, Y = lo[1] + y * VX, Z = lo[2] + z * VX, i = (z * ny + y) * nx + x;
-    if (side === 'left' ? X < mid + 3 : X > mid - 3) continue;        // BodyParts3D: +x = a test bal oldala
+    if (side === 'left' ? X < mid + 9 : X > mid - 9) continue;        // BodyParts3D: +x = a test bal oldala; középen rés marad
     if (Z < hm[y * nx + x] + 3) continue;                            // a rekeszizom fölött
-    if (dBlock[i] < 4) continue;                                     // a gátorüregi szervektől és a gerinctől 4 mm-re
+    if (dBlock[i] < 7) continue;                                     // a gátorüregi szervektől és a gerinctől 7 mm-re
     if (foot[z * nx + x] && Y < hf[z * nx + x]) continue;             // szívbevágás: a szív előtt nincs tüdő
-    if (!insideBy(hulls[z], X, Y, 4)) continue;                       // a bordakosáron belül
+    const s = spine[z]; if (Y > s.fy + 10 && Math.abs(X - s.sx) < 30) continue; // a gerinc mögött nincs tüdő
+    if (!insideBy(hulls[z], X, Y, 6)) continue;                       // a bordakosáron belül
     m[i] = 1;
   }
-  return surfaceOf(G, G.largest(m), 3);
+  // nyitás (szűkítés, majd tágítás 9 mm-rel): a vékony nyúlványok, csücskök eltűnnek, a forma lekerekedik
+  const core = G.dist(m.map((v) => 1 - v)).map((d) => (d > 9 ? 1 : 0));
+  const open = G.dist(core).map((d, i) => (d <= 9 && m[i] ? 1 : 0));
+  // tankönyvi forma: minden vízszintes szelet kidomborodik (konvex burok), csak középen, a szív és a gátorüreg felé marad behorpadva
+  const med = (i, X, Y, z, x) => dBlock[i] >= 7 && !(foot[z * nx + x] && Y < hf[z * nx + x]) && (side === 'left' ? X >= mid + 9 : X <= mid - 9)
+    && !(Y > spine[z].fy + 10 && Math.abs(X - spine[z].sx) < 30);
+  // térbeli konvex burok (sok irányból vett támaszsíkok metszete), aztán a középső oldal (szív, gátorüreg, gerinc),
+  // a rekeszizom és a bordakosár újra levágja – így kívül sima, domború, belül a szív felé homorú
+  const DIRS = []; for (let k = 0, K = 400; k < K; k++) { const zz = 1 - (2 * k + 1) / K, r = Math.sqrt(1 - zz * zz), t = k * 2.399963; DIRS.push([r * Math.cos(t), r * Math.sin(t), zz]); }
+  const sup = DIRS.map(() => -1e9);
+  for (let z = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) if (open[(z * ny + y) * nx + x]) DIRS.forEach((d, k) => { const v = d[0] * x + d[1] * y + d[2] * z; if (v > sup[k]) sup[k] = v; });
+  const cvx = new Uint8Array(N);
+  for (let z = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
+    const i = (z * ny + y) * nx + x, X = lo[0] + x * VX, Y = lo[1] + y * VX, Z = lo[2] + z * VX;
+    let ok = true; for (let k = 0; ok && k < DIRS.length; k++) { const d = DIRS[k]; if (d[0] * x + d[1] * y + d[2] * z > sup[k] + 0.5) ok = false; }
+    if (ok && med(i, X, Y, z, x) && Z >= hm[y * nx + x] + 3 && insideBy(hulls[z], X, Y, 6)) cvx[i] = 1;
+  }
+  // sima alap: oszloponként a tüdő legalsó pontját erősen elsimítjuk, ami alatta van, levágjuk (nem „folyik le”)
+  const bz = new Float32Array(nx * ny).fill(NaN);
+  for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) for (let z = 0; z < nz; z++) if (cvx[(z * ny + y) * nx + x]) { bz[y * nx + x] = z; break; }
+  let sb = bz; for (let it = 0; it < 8; it++) { const c = sb, o = new Float32Array(nx * ny).fill(NaN); for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { if (isNaN(bz[y * nx + x])) continue; let s = 0, n = 0; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < nx && Y < ny && !isNaN(c[Y * nx + X])) { s += c[Y * nx + X]; n++; } } o[y * nx + x] = s / n; } sb = o; }
+  for (let z = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { const i = (z * ny + y) * nx + x; if (cvx[i] && z < sb[y * nx + x]) cvx[i] = 0; }
+  return surfaceOf(G, G.largest(cvx), 5);
 }
 
 for (const [name, budget] of PICK) {
