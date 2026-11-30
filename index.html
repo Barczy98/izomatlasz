@@ -160,13 +160,115 @@ label.lab{display:block}
 .tmsg:empty{display:none}
 .tmsg input{width:100%;margin-top:6px}
 
+/* ---- Átdolgozott elrendezés (2026-11-30) ----
+   Bal sáv: felül a keresés és a lista (ez a fő eligazodás), alatta csukható „Megjelenítés”.
+   A nézetgombok és a rétegek a test mellé, a 3D-s kép szélére kerültek. Telefonon alulról felhúzható lapok. */
+.more{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.menubtn{display:none}
+.linkbtn{border:0;background:transparent;padding:6px 8px;cursor:pointer;color:var(--muted);font-weight:600;font-size:13px;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line)}
+.linkbtn:hover{color:var(--ink);text-decoration-color:currentColor}
+.right>.linkbtn{align-self:flex-start;margin-top:auto;padding-left:0}
+.lab small{font-size:12px}
+.left{overflow:hidden;gap:0;padding-bottom:0}
+.listsec{flex:1;min-height:0;display:flex;flex-direction:column}
+.listsec .search{flex:none}
+#list{flex:1;min-height:0;overflow:auto;margin:8px -6px 0;padding:0 6px 12px}
+.settings{flex:none;border-top:1px solid var(--line);margin:0 -18px;padding:0 18px 16px;max-height:44%;overflow:auto}
+.settings summary{cursor:pointer;font-weight:700;font-size:13px;padding:12px 0;list-style:none;display:flex;align-items:center;gap:8px;position:sticky;top:0;background:var(--panel);z-index:1}
+.settings summary::-webkit-details-marker{display:none}
+.settings summary::after{content:"";margin-left:auto;width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-135deg);transition:transform .15s}
+.settings[open] summary::after{transform:rotate(45deg)}
+.settings section+section{margin-top:18px}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);margin:0;flex:none}
+.btn:disabled{opacity:.55;border-style:dashed}
+
+/* a 3D-s kép szélén ülő vezérlők */
+.stage>.hint,.stage>.tools,.stage>.peelbar,.stage>.tip{z-index:2}
+.glass{background:color-mix(in srgb,var(--panel) 88%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:12px}
+.tools{position:absolute;top:12px;right:12px;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.tools .views{display:flex;gap:0;padding:3px}
+.tools .views{background:color-mix(in srgb,var(--panel) 88%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:10px}
+.tools .views .btn{border:0;background:transparent;padding:6px 12px;border-radius:7px;color:var(--muted)}
+.tools .views .btn:hover{background:var(--bg);color:var(--ink)}
+.tools #resetall{background:var(--panel);box-shadow:0 2px 10px rgb(0 0 0 / .12)}
+.hint{max-width:calc(100% - 300px)}
+.stage{container-type:inline-size}
+@container (max-width:640px){.stage>.hint{top:62px;max-width:calc(100% - 24px)}}
+.peelbar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);width:min(560px,calc(100% - 24px));padding:10px 12px 8px;
+  background:color-mix(in srgb,var(--panel) 90%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:14px;box-shadow:0 6px 24px rgb(0 0 0 / .14)}
+.peelhead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px;flex-wrap:wrap}
+.peelhead .lab{margin:0}
+.peelhead .check{margin:0;font-size:12px}
+.peel{background:var(--panel)}
+.peel button{font-size:13px;padding-bottom:7px}
+.peel button i{height:14px}
+.peelbar .peeldesc{min-height:0;margin:8px 2px 0;font-size:12px}
+
+/* telefon / keskeny ablak: alsó fülek, felhúzható lapok */
+.sheetbar{display:none}
+dialog.credits{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);max-width:min(560px,calc(100vw - 32px));padding:20px 22px}
+dialog.credits::backdrop{background:rgb(0 0 0 / .45)}
+dialog.credits h2{margin:0 0 12px;font-size:19px;font-weight:800}
+dialog.credits .note{font-size:13px}
+dialog.credits form{margin-top:16px;text-align:right}
+
 @media (max-width:960px){
-  .app{height:auto;grid-template-columns:minmax(0,1fr);grid-template-rows:auto}
-  .stage{height:66vh;order:2}
-  .right{order:3;border-left:0;border-top:1px solid var(--line)}
-  .left{order:4;border-right:0;border-top:1px solid var(--line)}
-  .left,.right{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));overflow:visible}
+  .app{height:100dvh;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
+  .bar{position:relative;z-index:30;flex-wrap:nowrap;gap:10px;padding-top:max(8px,env(safe-area-inset-top,0px));padding-bottom:8px}
+  .brand .sub{display:none}
+  .brand h1{font-size:18px}
+  .ctrls{flex-wrap:nowrap;gap:6px}
+  #sys button{padding:6px 11px}
+  .menubtn{display:grid;place-content:center;gap:4px;width:44px;height:44px;border:1px solid var(--line);border-radius:12px;background:var(--bg);cursor:pointer;flex:none}
+  .menubtn i{display:block;width:18px;height:2px;border-radius:2px;background:var(--ink)}
+  .more{display:none;position:absolute;top:calc(100% + 6px);right:max(12px,env(safe-area-inset-right,0px));flex-direction:column;align-items:stretch;gap:10px;padding:12px;
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px rgb(0 0 0 / .25)}
+  .bar.open .more{display:flex}
+  .more{min-width:min(310px,calc(100vw - 24px))}
+  .more .seg{display:flex}.more .seg button{flex:1;white-space:nowrap;padding:6px 10px}
+  .stage{grid-row:2;height:auto}
+  .hint{top:62px;max-width:calc(100% - 24px)}
+  .tools{left:12px;right:12px;align-items:stretch}
+  .tools .views{justify-content:space-between}.tools .views .btn{flex:1}
+  /* rétegek: keskeny oszlop a kép bal szélén, hogy a test közepe szabad maradjon */
+  .peelbar .peeldesc,.peelhead{display:none}
+  .peelbar{left:8px;bottom:10px;transform:none;width:auto;padding:4px;border-radius:12px}
+  .peel{grid-template-columns:1fr;border-radius:9px}
+  .peel button{border-left:0;border-top:1px solid var(--line);padding:0 10px 0 0;flex-direction:row;align-items:center;gap:8px;min-height:40px;font-size:12px;text-align:left}
+  .peel button:first-child{border-top:0}
+  .peel button i{width:8px;height:100%;align-self:stretch;background-size:100% 100%}
+  /* a lap nem takarja a testet: a 3D-s kép fölötte összehúzódik, így kvízben is minden kattintható marad */
+  .app{grid-template-rows:auto minmax(0,1fr) auto auto}
+  .left,.right{grid-row:3;display:none;position:relative;border:0;border-top:1px solid var(--line);border-radius:18px 18px 0 0;margin-top:-14px;z-index:5;
+    box-shadow:0 -8px 24px rgb(0 0 0 / .18);padding:20px max(16px,env(safe-area-inset-left,0px)) 14px;overflow:auto}
+  .left::before,.right::before{content:"";position:absolute;top:7px;left:50%;width:40px;height:4px;margin-left:-20px;border-radius:4px;background:var(--line)}
+  .left{height:50dvh;overflow:hidden}
+  body.sh-left .peelbar,body.sh-left .hint{display:none}
+  .right{max-height:44dvh}
+  body.quizmode .right{max-height:30dvh}
+  body.sh-left .left,body.sh-right .right{display:flex}
+  .sheetbar{grid-row:4}
+  .settings{margin:0 -16px;padding:0 16px 8px}
+  .sheetbar{display:flex;gap:8px;padding:8px max(12px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));
+    background:var(--panel);border-top:1px solid var(--line);position:relative;z-index:25}
+  .sheetbar button{flex:1;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font-weight:700;cursor:pointer;color:var(--muted)}
+  .sheetbar button.on{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+  .card h2{font-size:24px}
 }
+@media (max-width:440px){ /* kis telefonon a cím helyét is a rendszerváltó kapja (telepítve úgyis ott a név) */
+  .brand{display:none}
+  .ctrls{flex:1}
+  #sys{flex:1;display:flex}#sys button{flex:1;padding:6px 4px}
+}
+@media (pointer:coarse){
+  .seg button,.btn,.reghead,.list .it,.list .exp,.linkbtn{min-height:44px}
+  .list .pt{min-height:40px}
+  .peel button{min-height:44px}
+  .check{min-height:36px}
+  input[type=checkbox]{width:22px;height:22px}
+  input[type=range]{height:32px}
+}
+@media (max-width:960px) and (pointer:coarse){.peel button{min-height:38px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 
@@ -182,30 +284,30 @@ label.lab{display:block}
         <button data-sys="bone" data-t="sysBone">Csontok</button>
         <button data-sys="org" data-t="sysOrg">Szervek</button>
       </div>
-      <div class="seg" role="group" data-ta="modeAria" aria-label="Mód">
-        <button id="mode-explore" class="on" data-t="explore">Felfedezés</button>
-        <button id="mode-quiz" data-t="quiz">Kvíz</button>
-        <button id="mode-teach" data-t="teach">Tanári mód</button>
+      <div class="more" id="more">
+        <div class="seg" role="group" data-ta="modeAria" aria-label="Mód">
+          <button id="mode-explore" class="on" data-t="explore">Felfedezés</button>
+          <button id="mode-quiz" data-t="quiz">Kvíz</button>
+          <button id="mode-teach" data-t="teach">Tanári mód</button>
+        </div>
+        <div class="seg lang" id="lang" role="group" aria-label="Nyelv / Limba">
+          <button data-lang="hu" class="on" lang="hu" title="Magyar">HU</button>
+          <button data-lang="ro" lang="ro" title="Română">RO</button>
+        </div>
+        <button class="linkbtn" id="infobtn" data-t="credits">Források</button>
       </div>
-      <div class="seg lang" id="lang" role="group" aria-label="Nyelv / Limba">
-        <button data-lang="hu" class="on" lang="hu" title="Magyar">HU</button>
-        <button data-lang="ro" lang="ro" title="Română">RO</button>
-      </div>
+      <button class="menubtn" id="menubtn" aria-expanded="false" aria-controls="more" data-ta="menu" aria-label="Menü"><i></i><i></i><i></i></button>
     </div>
   </header>
 
-  <aside class="left">
-    <section id="sec-peel">
-      <p class="lab" data-t="peelLab">Bontás rétegenként</p>
-      <div class="peel" id="peel">
-        <button data-p="0" class="on"><i></i><span data-t="p0">Felszín</span></button>
-        <button data-p="1"><i></i><span data-t="p1">2. réteg</span></button>
-        <button data-p="2"><i></i><span data-t="p2">3. réteg</span></button>
-        <button data-p="3"><i></i><span data-t="p3">Legmélyebb</span></button>
-      </div>
-      <p class="peeldesc" id="peeldesc"></p>
-      <label class="check"><input type="checkbox" id="ghost" checked> <span data-t="ghost">A levett rétegek halványan látszódjanak</span></label>
+  <aside class="left" id="left">
+    <section class="listsec">
+      <p class="lab"><span id="listlab">Izmok</span> <small id="count"></small></p>
+      <input class="search" id="search" type="search" placeholder="Keresés magyar vagy latin névre">
+      <div id="list"></div>
     </section>
+    <details class="settings" id="settings" open>
+    <summary data-t="settings">Megjelenítés</summary>
     <section id="sec-skel">
       <p class="lab" data-t="skelLab">Csontváz</p>
       <label class="check" style="margin:0 0 8px"><input type="checkbox" id="skel" checked> <span data-t="skelShow">Csontváz mutatása</span></label>
@@ -218,16 +320,6 @@ label.lab{display:block}
       <div class="ticks"><span data-t="together">együtt</span><span data-t="apart">szétszedve</span></div>
     </section>
     <section>
-      <p class="lab" data-t="viewLab">Nézet</p>
-      <div class="views">
-        <button class="btn" data-v="front" data-t="vFront">Elöl</button>
-        <button class="btn" data-v="left" data-t="vLeft">Bal</button>
-        <button class="btn" data-v="back" data-t="vBack">Hátul</button>
-        <button class="btn" data-v="right" data-t="vRight">Jobb</button>
-      </div>
-      <button class="btn" id="resetall" style="width:100%;margin-top:6px">Minden izom vissza</button>
-    </section>
-    <section>
       <p class="lab" data-t="lookLab">Megjelenés</p>
       <div class="seg look" id="look" role="group" data-ta="lookLab" aria-label="Megjelenés">
         <button data-look="atlas" class="on" data-t="lookAtlas">Atlasz</button>
@@ -235,28 +327,55 @@ label.lab{display:block}
       </div>
       <p class="peeldesc" id="lookdesc" style="min-height:0"></p>
     </section>
-    <section>
-      <p class="lab"><span id="listlab">Izmok</span> <small id="count"></small></p>
-      <input class="search" id="search" type="search" placeholder="Keresés magyar vagy latin névre">
-      <div id="list"></div>
-    </section>
+    </details>
   </aside>
 
   <main class="stage" id="stage">
     <div class="loading" id="loading"><div data-t="loading">A 3D modell töltődik…</div><div class="barw"><i id="loadbar"></i></div><div id="loadtxt" style="font-size:12px;font-variant-numeric:tabular-nums">0%</div></div>
     <div class="tip" id="tip" hidden></div>
     <div class="hint" id="hint">Húzással forgatod, görgővel nagyítod, jobb gombbal mozgatod. Kattints egy izomra.</div>
+    <div class="tools" role="group" data-ta="viewLab" aria-label="Nézet">
+      <div class="views">
+        <button class="btn" data-v="front" data-t="vFront">Elöl</button>
+        <button class="btn" data-v="left" data-t="vLeft">Bal</button>
+        <button class="btn" data-v="back" data-t="vBack">Hátul</button>
+        <button class="btn" data-v="right" data-t="vRight">Jobb</button>
+      </div>
+      <button class="btn" id="resetall" hidden>Minden izom vissza</button>
+    </div>
+    <section class="peelbar" id="sec-peel">
+      <div class="peelhead"><span class="lab" data-t="peelLab">Bontás rétegenként</span>
+        <label class="check"><input type="checkbox" id="ghost" checked> <span data-t="ghostShort">Levett rétegek halványan</span></label></div>
+      <div class="peel" id="peel">
+        <button data-p="0" class="on"><i></i><span data-t="p0">Felszín</span></button>
+        <button data-p="1"><i></i><span data-t="p1">2. réteg</span></button>
+        <button data-p="2"><i></i><span data-t="p2">3. réteg</span></button>
+        <button data-p="3"><i></i><span data-t="p3">Legmélyebb</span></button>
+      </div>
+      <p class="peeldesc" id="peeldesc"></p>
+    </section>
   </main>
 
-  <aside class="right">
+  <aside class="right" id="right">
     <div class="card" id="card"></div>
-    <div class="note">
-      <p data-th="note1"></p>
-      <p data-th="note2"></p>
-      <p data-th="note3"></p>
-    </div>
+    <button class="linkbtn" id="infobtn2" data-t="creditsLong">Források és licencek</button>
   </aside>
+
+  <nav class="sheetbar" id="sheetbar">
+    <button data-sheet="right" data-t="tabCard">Adatlap</button>
+    <button data-sheet="left" id="tablist">Lista</button>
+  </nav>
 </div>
+
+<dialog class="credits" id="credits">
+  <h2 data-t="creditsLong">Források és licencek</h2>
+  <div class="note">
+    <p data-th="note1"></p>
+    <p data-th="note2"></p>
+    <p data-th="note3"></p>
+  </div>
+  <form method="dialog"><button class="btn pri" data-t="close">Bezárás</button></form>
+</dialog>
 
 <script src="lib/three.min.js"></script>
 <script src="lib/OrbitControls.js"></script>
@@ -294,6 +413,7 @@ const T={
   pickOrg:'Válassz egy szervet', pickOrgP:'Kattints a testen egy szervre, vagy válaszd ki a bal oldali listából.',
   noMatchOrg:'Nincs ilyen nevű szerv. Próbáld a latin nevével.', orgWhat:'Mi a feladata?', tagOrg:'szerv',
   skelLabOrg:'Csontváz a szervek körül', modeAria:'Mód', explore:'Felfedezés', quiz:'Kvíz',
+  menu:'Menü', credits:'Források', creditsLong:'Források és licencek', close:'Bezárás', settings:'Megjelenítés', ghostShort:'Levett rétegek halványan', tabCard:'Adatlap',
   peelLab:'Bontás rétegenként', p0:'Felszín', p1:'2. réteg', p2:'3. réteg', p3:'Legmélyebb',
   ghost:'A levett rétegek halványan látszódjanak',
   skelLab:'Csontváz', skelShow:'Csontváz mutatása', transp:'átlátszó', opaque:'teljes', skelAria:'Csontváz átlátszósága',
@@ -346,6 +466,7 @@ const T={
   pickOrg:'Alege un organ', pickOrgP:'Dă clic pe un organ pe corp sau alege-l din lista din stânga.',
   noMatchOrg:'Nu există organ cu acest nume. Încearcă denumirea latină.', orgWhat:'Ce rol are?', tagOrg:'organ',
   skelLabOrg:'Scheletul din jurul organelor', modeAria:'Mod', explore:'Explorare', quiz:'Test',
+  menu:'Meniu', credits:'Surse', creditsLong:'Surse și licențe', close:'Închide', settings:'Afișare', ghostShort:'Straturile scoase, transparent', tabCard:'Fișa',
   peelLab:'Straturi musculare', p0:'Suprafață', p1:'Stratul 2', p2:'Stratul 3', p3:'Profund',
   ghost:'Straturile îndepărtate să se vadă transparent',
   skelLab:'Schelet', skelShow:'Arată scheletul', transp:'transparent', opaque:'opac', skelAria:'Transparența scheletului',
@@ -795,7 +916,7 @@ function applyAll(){
   muscles.forEach(m=>{const u=m.userData;if(u.dir)m.position.copy(u.pos0).addScaledVector(u.dir,k*u.unit*(1+(3-u.layer)*0.8));});
   document.querySelectorAll('#peel button').forEach(b=>b.classList.toggle('on',+b.dataset.p===state.peel));
   $('peeldesc').textContent=state.solo?t('soloTxt'):t('peel')[state.peel];
-  $('resetall').disabled=!state.hidden.size&&!state.solo;
+  $('resetall').hidden=$('resetall').disabled=!state.hidden.size&&!state.solo;
 }
 function minLayer(id){return state.sys!=='mus'?0:Math.min(...byId[id].map(m=>m.userData.layer));}
 function setLook(l){
@@ -1009,7 +1130,7 @@ function renderList(){
       const row=document.createElement('div'); row.className='row';
       const b=document.createElement('button'); b.className='it'; b.dataset.id=d.id;
       b.innerHTML=`<span>${L(d,'n')}</span><span class="latin">${d.la}</span>`;
-      b.onclick=()=>{if(state.mode==='quiz')return; reveal(d.id); select(d.id); focusOn(d.id);};
+      b.onclick=()=>{if(state.mode==='quiz')return; reveal(d.id); select(d.id); focusOn(d.id); showCard();};
       row.appendChild(b); li.appendChild(row);
       const parts=partsOf(d.id);
       if(parts.length>1){
@@ -1023,7 +1144,7 @@ function renderList(){
         parts.forEach(p=>{
           const pl=document.createElement('li'), pb=document.createElement('button');
           pb.className='pt'; pb.dataset.id=d.id; pb.dataset.part=p.key; pb.textContent=lang==='ro'?p.ro:p.hu;
-          pb.onclick=()=>{if(state.mode==='quiz')return; reveal(d.id); select(d.id,null,p.key); focusOn(d.id,p.key);};
+          pb.onclick=()=>{if(state.mode==='quiz')return; reveal(d.id); select(d.id,null,p.key); focusOn(d.id,p.key); showCard();};
           pl.appendChild(pb); pu.appendChild(pl);
         });
         li.appendChild(pu);
@@ -1107,6 +1228,8 @@ function setMode(m,run){
     nextQ();
   }
   else{state.run=null;state.peel=0;state.fb=null;applyAll();select(m==='teach'&&state.sel?state.sel:defSel());}
+  document.body.classList.toggle('quizmode',m==='quiz');
+  if(matchMedia('(max-width:960px)').matches)sheet(m==='explore'?null:'right');
 }
 $('mode-explore').onclick=()=>{if(state.mode!=='explore')setMode('explore');};
 $('mode-quiz').onclick=()=>{if(state.mode!=='quiz'||state.run)setMode('quiz');};
@@ -1135,7 +1258,7 @@ function applySysText(){
   $('listlab').textContent=t('list'+k);
   $('search').placeholder=t('search');
   $('hint').textContent=t('hint'+k);
-  $('resetall').textContent=t('reset'+k);
+  $('resetall').textContent=t('reset'+k); $('tablist').textContent=t('list'+k);
   $('count').textContent=countTxt();
   document.querySelector('#sec-skel .lab').textContent=t(isOrg()?'skelLabOrg':'skelLab');
 }
@@ -1154,6 +1277,21 @@ function setLang(l){
   applyLang(); renderList(); applyAll(); renderSide();
 }
 document.querySelectorAll('#lang button').forEach(b=>b.onclick=()=>setLang(b.dataset.lang));
+
+/* ---------- Menü, források, telefonos lapok ---------- */
+const narrow=matchMedia('(max-width:960px)');
+function sheet(which){ // 'left' | 'right' | null – telefonon egyszerre egy lap van nyitva
+  document.body.classList.toggle('sh-left',which==='left'); document.body.classList.toggle('sh-right',which==='right');
+  document.querySelectorAll('#sheetbar button').forEach(b=>b.classList.toggle('on',b.dataset.sheet===which));
+}
+const showCard=()=>{if(narrow.matches)sheet('right');}; // kiválasztás után telefonon felcsúszik az adatlap
+narrow.addEventListener('change',()=>sheet(null));
+if(narrow.matches)$('settings').open=false; // telefonon a lista kapja a helyet, a beállítások csukva indulnak
+document.querySelectorAll('#sheetbar button').forEach(b=>b.onclick=()=>sheet(document.body.classList.contains('sh-'+b.dataset.sheet)?null:b.dataset.sheet));
+const bar=document.querySelector('.bar');
+$('menubtn').onclick=e=>{e.stopPropagation(); const o=bar.classList.toggle('open'); $('menubtn').setAttribute('aria-expanded',o);};
+document.addEventListener('click',e=>{if(bar.classList.contains('open')&&(!$('more').contains(e.target)||e.target.closest('button'))){if(e.target.closest('#menubtn'))return; bar.classList.remove('open'); $('menubtn').setAttribute('aria-expanded','false');}});
+['infobtn','infobtn2'].forEach(id=>$(id).onclick=()=>$('credits').showModal());
 
 /* ---------- Egér ---------- */
 const ray=new THREE.Raycaster(),ptr=new THREE.Vector2(),tip=$('tip');
@@ -1240,9 +1378,9 @@ renderer.domElement.addEventListener('pointerup',e=>{
   if(!down||Math.hypot(e.clientX-down.x,e.clientY-down.y)>5)return;
   const m=pick(e);
   if(state.mode==='quiz'){if(m&&!state.locked)finish(m.userData.id===state.q,m.userData.id,false);return;}
-  if(m)select(m.userData.id,m);
+  if(m){select(m.userData.id,m); showCard();}
 });
-window.addEventListener('keydown',e=>{if(e.key==='Escape'&&state.mode!=='quiz'&&e.target.tagName!=='INPUT')select(null);});
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('credits').open&&state.mode!=='quiz'&&e.target.tagName!=='INPUT')select(null);});
 // ha a már nyitott oldalon nyitnak meg egy kvíz-linket, az is induljon el
 window.addEventListener('hashchange',()=>{const r=quizFromHash(); if(r&&activeKind&&!loadingKind)setMode('quiz',r); else if(r)pendingRun=r;});
 
