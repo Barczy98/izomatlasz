@@ -45,6 +45,14 @@ for (const zipPath of zips) {
   zip.close();
 }
 console.log('OBJ fájlok:', index.length);
+if (process.env.ODBG) { // hibakereséshez: egy szerv elemi fájljai névvel és befoglaló dobozzal
+  const byF = new Map(index.map((x) => [x.file, x]));
+  for (const fj of ELEMS[process.env.ODBG] || []) { const x = byF.get(fj); if (!x) { console.log(fj, '(nincs)'); continue; }
+    const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const l of x.txt.split('\n')) if (l.startsWith('v ')) { const v = l.split(/\s+/).slice(1, 4).map(Number); for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], v[k]); hi[k] = Math.max(hi[k], v[k]); } }
+    console.log(fj, SKIP.test(x.name) ? 'SKIP' : '    ', x.name.padEnd(40), lo.map((v, k) => v.toFixed(0) + '..' + hi[k].toFixed(0)).join('  ')); }
+  const one = index.find((x) => x.name === process.env.ODBG); console.log('egész fájl:', one ? one.file : '-');
+  process.exit(0);
+}
 if (li >= 0) {
   const re = new RegExp(listRe || '.', 'i');
   [...new Set(index.filter((x) => re.test(x.name)).map((x) => x.name))].sort().forEach((n) => console.log(n));
@@ -283,6 +291,33 @@ async function lungMesh(side) {
   return surfaceOf(G, G.largest(cvx), 5);
 }
 
+/* Szegmensekből álló szervek (máj): a szegmensek külön héjak, köztük rések és átfedések (a BodyParts3D-ben a VI. és a „VII.” szegmens
+   szinte ugyanaz a darab), ezért varratvonalak és dupla felületek látszanának. A szegmensek térfogatát egyesítjük, 3 mm-rel zárjuk,
+   és egyetlen sima felszínt húzunk rá. */
+const SOLID = new Set(['liver']);
+async function solidMesh(parts, name) {
+  const P0 = ptsOf(parts), [lo, hi] = bboxOf(P0, 14), G = makeGrid(lo, hi, 1.5), { nx, ny, nz, N } = G;
+  // a háromszögeket sűrűn mintavételezzük (a csúcsok önmagukban ritkák, a nagy lapokon lyukas lenne a héj)
+  const S = []; for (const p of parts) { const { pos, idx } = parseObj(p.txt);
+    for (let t = 0; t < idx.length; t += 3) { const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3;
+      const L = Math.max(Math.hypot(pos[a] - pos[b], pos[a + 1] - pos[b + 1], pos[a + 2] - pos[b + 2]), Math.hypot(pos[a] - pos[c], pos[a + 1] - pos[c + 1], pos[a + 2] - pos[c + 2]));
+      const n = Math.max(1, Math.ceil(L / (G.VX * 0.6)));
+      for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) { const u = i / n, v = j / n, w = 1 - u - v; for (let k = 0; k < 3; k++) S.push(w * pos[a + k] + u * pos[b + k] + v * pos[c + k]); } } }
+  // a felszínek köré 9 mm (a rések és barázdák bezárulnak), a belsőt kitöltjük, majd 9 mm-rel visszaszűkítjük
+  const grown = G.dist(G.vox(S)).map((d) => (d <= 9 ? 1 : 0));
+  const seen = new Uint8Array(N), q = [];
+  for (let z = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) if (!x || !y || !z || x === nx - 1 || y === ny - 1 || z === nz - 1) { const i = (z * ny + y) * nx + x; if (!grown[i]) { seen[i] = 1; q.push(i); } }
+  while (q.length) { const i = q.pop(), x = i % nx, y = ((i / nx) | 0) % ny, z = (i / (nx * ny)) | 0;
+    for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const X = x + dx, Y = y + dy, Z = z + dz; if (X < 0 || Y < 0 || Z < 0 || X >= nx || Y >= ny || Z >= nz) continue; const j = (Z * ny + Y) * nx + X; if (!seen[j] && !grown[j]) { seen[j] = 1; q.push(j); } } }
+  const filled = grown.map((v, i) => (v || !seen[i] ? 1 : 0));
+  const shut = G.dist(filled.map((v) => 1 - v)).map((d) => (d > 9 ? 1 : 0));
+  // a szegmenshatárokon maradt kidudorodó varratokat lecsiszoljuk (5 mm-es nyitás)
+  const closed = G.largest(G.dist(G.dist(shut.map((v) => 1 - v)).map((d) => (d > 5 ? 1 : 0))).map((d) => (d <= 5 ? 1 : 0)));
+  let n = 0; for (let i = 0; i < G.N; i++) n += closed[i];
+  console.log(name, 'térfogata:', (n * G.VX ** 3 / 1e6).toFixed(2), 'liter');
+  return surfaceOf(G, closed, 2);
+}
+
 for (const [name, budget] of PICK) {
   const special = name === 'left lung' || name === 'right lung' || name === 'heart';
   let src = special ? { file: name === 'heart' ? 'falakból és üregekből' : 'a mellüregből számolva', parts: [] } : source(name);
@@ -291,6 +326,7 @@ for (const [name, budget] of PICK) {
   {
     let m;
     if (name === 'heart') m = dedupe((await heartMesh()).mesh);
+    else if (SOLID.has(name)) m = dedupe(await solidMesh(src.parts, name));
     else if (special) m = dedupe(await lungMesh(name.split(' ')[0]));
     else m = dedupe(merge(src.parts));
     const target = Math.min(m.idx.length, budget * 3);
