@@ -1056,11 +1056,12 @@ function focusOn(id,part){
    Egy folyamat egy vagy több szálból áll (pl. bal és jobb vese). Egy szál szakaszai: [név a modellben, mód, pontok, lépés, szín, szívfél].
    mód: 'line' = a szerv hossztengelye mentén (főkomponens, szeletenként átlagolva), 'pt' = a szerv közepe.
    A pontok a test csoportjában (offG) vannak, így a testtel együtt forognak; a szervek mögül is átlátszanak. */
-const C_FOOD=0xffc94a, C_AIR=0x2fc4ff, C_AIR_OUT=0xaab4be, C_VEIN=0x4f86ff, C_ART=0xff4040, C_URINE=0xffe27a;
+const C_FOOD=0xffc94a, C_AIR=0x2fc4ff, C_AIR_OUT=0xaab4be, C_VEIN=0x2f63ff, C_ART=0xe8142a, C_URINE=0xffe27a;
 const bloodStrand=side=>[['superior vena cava','line',3,0,C_VEIN],['heart','pt',1,1,C_VEIN,'R'],['pulmonary trunk','line',3,2,C_VEIN],
   [side+' lung','pt',1,3,C_ART],['heart','pt',1,4,C_ART,'L'],['ascending aorta','line',3,5,C_ART],['arch of aorta','line',4,5,C_ART]];
 const FLOWS={
- food:{org:['esophagus','stomach','smallint','largeint','liver','gallbladder','pancreas'],color:C_FOOD,dur:16000,
+ food:{org:['esophagus','stomach','smallint','largeint','liver','gallbladder','pancreas'],color:C_FOOD,dur:20000,
+  anim:{style:'bolus',n:60,tail:.075,size:.022,rad:.007,rhythm:'peri',slow:[.5,2.6,1,1.5,1.2,.8],wob:[.4,2.6,.8,.9,.6,.4]},
   strands:[[['esophagus','line',5,0],['stomach','line',4,1],['duodenum','line',4,2],['jejunum','line',4,3],['ileum','line',4,3],
     ['cecum','pt',1,4],['ascending colon','line',3,4],['transverse colon','line',4,4],['descending colon','line',4,4],['rectum','line',3,5]]],
   hu:{n:'A táplálék útja',short:'Táplálék',intro:'A lenyelt falat végighalad az emésztőcsövön. Közben lebomlik, a tápanyagok felszívódnak a vérbe.',
@@ -1077,7 +1078,8 @@ const FLOWS={
     ['Jejunul și ileonul','Prin vilozitățile intestinale substanțele nutritive se absorb în sânge și în limfă.'],
     ['Intestinul gros','Se reabsorb apa și sărurile, resturile se îngroașă.'],
     ['Rectul','Materiile fecale se adună aici, apoi se elimină prin anus.']]}},
- air:{org:['trachea','lung'],color:C_AIR,colorBack:C_AIR_OUT,ping:true,dur:4500,
+ air:{org:['trachea','lung'],color:C_AIR,colorBack:C_AIR_OUT,ping:true,dur:3400,
+  anim:{style:'fill',n:90,size:.014,rad:.006,wob:[.6,.8,2.2,1]},
   strands:['left','right'].map(s=>[['trachea','line',4,0],[s+' main bronchus','line',3,1],[s+' lung','pt',1,2]]),
   hu:{n:'A levegő útja',short:'Levegő',intro:'Belégzéskor a levegő a légcsövön és a hörgőkön át a tüdő léghólyagocskáiba jut, kilégzéskor ugyanezen az úton távozik.',
    steps:[['Légcső','A porcos gyűrűk nyitva tartják, a csillós hám kisöpri a port.'],
@@ -1089,7 +1091,8 @@ const FLOWS={
     ['Bronhiile principale','Traheea se ramifică în două bronhii principale, care se împart în bronhii tot mai mici.'],
     ['Plămânii, alveolele','Oxigenul trece în sânge, dioxidul de carbon trece din sânge în aer.'],
     ['Expirația','Aerul mai bogat în dioxid de carbon iese pe același drum.']]}},
- blood:{org:['heart','lung'],color:C_ART,dur:9000,strands:[bloodStrand('right'),bloodStrand('left')],
+ blood:{org:['heart','lung'],color:C_ART,dur:10000,
+  anim:{style:'stream',n:84,size:.0115,rad:.005,rhythm:'beat',slow:[1,1.6,.8,1.8,1.6,.7],wob:[.6,1.4,.6,1.8,1.4,.6]},strands:[bloodStrand('right'),bloodStrand('left')],
   hu:{n:'A vér útja',short:'Vér',intro:'A kis vérkörben a szív a tüdőbe pumpálja a vért, ott oxigént vesz fel, majd a nagy vérkörben a testbe indul. Kék: oxigénszegény, piros: oxigéndús vér.',
    steps:[['Felső üres véna','Az oxigénszegény vér a testből a szív jobb pitvarába érkezik.'],
     ['Jobb szívfél','A jobb kamra a tüdőverőérbe pumpálja a vért.'],
@@ -1104,7 +1107,8 @@ const FLOWS={
     ['Plămânii','Sângele cedează dioxidul de carbon și primește oxigen.'],
     ['Inima stângă','Prin venele pulmonare ajunge în atriul stâng, iar ventriculul stâng îl pompează cu putere.'],
     ['Aorta','Sângele bogat în oxigen pornește prin aortă spre tot corpul (circulația mare).']]}},
- urine:{org:['kidney','ureter','bladder'],color:C_URINE,dur:6000,
+ urine:{org:['kidney','ureter','bladder'],color:C_URINE,dur:7500,
+  anim:{style:'bolus',n:40,tail:.055,size:.017,rad:.0045,rhythm:'peri',slow:[1.8,1,1.6],wob:[1.2,.6,1.8]},
   strands:['left','right'].map(s=>[[s+' kidney','pt',1,0],[s+' ureter','line',5,1],['urinary bladder','pt',1,2]]),
   hu:{n:'A vizelet útja',short:'Vizelet',intro:'A vese kiszűri a vérből a salakanyagokat és a fölös vizet, ebből lesz a vizelet.',
    steps:[['Vese','Naponta kb. 180 liter szűrlet képződik, ennek nagy része visszaszívódik; kb. 1,5 liter vizelet marad.'],
@@ -1118,7 +1122,6 @@ const FLOWS={
 const FX=k=>FLOWS[k][lang]||FLOWS[k].hu;
 let flow=null;
 const flowG=new THREE.Group(); offG.add(flowG);
-const DOT_GEO=new THREE.SphereGeometry(1,14,10), TRAIL=9;
 // a mesh csúcsai világkoordinátában (legfeljebb kb. 1500)
 function meshPts(m){
   const a=m.geometry.attributes.position, step=Math.max(1,Math.floor(a.count/1500)), out=[];
@@ -1164,32 +1167,6 @@ function buildStrand(segs){
   const idxAt=u=>{let i=0; while(i<fr.length-1&&(fr[i]+fr[i+1])/2<u)i++; return i;};
   return {curve,fr,meta,idxAt,stepStart:st=>{const i=meta.findIndex(x=>x.step===st); return i<0?0:fr[i];}};
 }
-function startFlow(key){
-  stopFlow(true);
-  const F=FLOWS[key];
-  const strands=atRest(()=>F.strands.map(buildStrand).filter(Boolean));
-  if(!strands.length)return;
-  strands.forEach(s=>{
-    const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(s.curve.getSpacedPoints(240)),
-      new THREE.LineBasicMaterial({color:F.color,transparent:true,opacity:.55,depthTest:false,toneMapped:false}));
-    line.renderOrder=10;
-    s.dots=new THREE.InstancedMesh(DOT_GEO,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,depthTest:false,toneMapped:false}),TRAIL);
-    s.dots.renderOrder=11; s.dots.frustumCulled=false;
-    s.halo=new THREE.Mesh(DOT_GEO,new THREE.MeshBasicMaterial({color:F.color,transparent:true,opacity:.28,depthTest:false,depthWrite:false,toneMapped:false}));
-    s.halo.renderOrder=12; flowG.add(s.halo);
-    for(let j=0;j<TRAIL;j++)s.dots.setColorAt(j,new THREE.Color(F.color));
-    flowG.add(line,s.dots);
-  });
-  flow={key,strands,t0:performance.now(),paused:false,pauseAt:0,step:-1};
-  state.flow=key; state.flowCard=true;
-  applyAll(); flowFocus(F); renderSide(); syncFlowbar(); showCard();
-}
-function stopFlow(quiet){
-  if(!flow&&!state.flow)return;
-  flowG.children.slice().forEach(o=>{flowG.remove(o); if(o.geometry!==DOT_GEO)o.geometry.dispose(); o.material.dispose();});
-  flow=null; state.flow=null; state.flowCard=false;
-  if(!quiet){applyAll(); syncFlowbar();}
-}
 // a folyamat szervei férjenek a képbe, elölről
 function flowFocus(F){
   const ms=organs.filter(m=>F.org.includes(m.userData.id)&&m.visible); if(!ms.length)return;
@@ -1201,37 +1178,141 @@ function flowFocus(F){
   const dist=Math.max(0.8,Math.min(2.6,size*1.45+0.3));
   camAnim={from:camera.position.clone(),to:cw.clone().add(new THREE.Vector3(0,0.06,dist)),t0:performance.now(),tFrom:controls.target.clone(),tTo:cw};
 }
-// hol tart a menet (0–1); a légzés oda-vissza megy (be- és kilégzés)
-function flowPhase(now){
-  const F=FLOWS[flow.key], el=(flow.paused?flow.pauseAt:now)-flow.t0;
-  if(F.ping){const p=((el/F.dur)%2+2)%2; return {u:p<1?p:2-p,back:p>=1};}
-  return {u:((el/F.dur)%1+1)%1,back:false};
+/* Az animáció: fénylő részecskék (puha szélű pontok) és egy halvány, áramló csík az útvonal mentén.
+   - bolus (táplálék, vizelet): egy falat / csepp részecskefelhője halad, a gyomorban kavarog
+   - stream (vér): folyamatos áram szívveréses lökésekkel, kékből pirosba vált a tüdőben
+   - fill (levegő): belégzéskor a levegőoszlop benyomul a tüdőbe, kilégzéskor visszahúzódik
+   A menet sebessége szakaszonként más (a gyomorban lassú, a nyelőcsőben gyors), ritmusa van (perisztaltika, szívverés). */
+const PT_VS=`attribute vec3 aColor; attribute float aSize; attribute float aAlpha; uniform float uScale;
+varying vec3 vC; varying float vA;
+void main(){ vC=aColor; vA=aAlpha; vec4 mv=modelViewMatrix*vec4(position,1.); gl_PointSize=max(1.,aSize*uScale/-mv.z); gl_Position=projectionMatrix*mv; }`;
+const PT_FS=`varying vec3 vC; varying float vA;
+void main(){ vec2 d=(gl_PointCoord-.5)*2.; float r=length(d); if(r>1.)discard;
+  // kis fényes gyöngy: gömbszerű árnyékolás balról-felülről, csillanással, körülötte halvány fényudvar
+  float body=1.-smoothstep(.5,.62,r); vec2 q=d/.56; float z=sqrt(max(0.,1.-dot(q,q)));
+  vec3 nrm=vec3(q.x,-q.y,z); float dif=.45+.65*max(0.,dot(nrm,normalize(vec3(-.45,.55,.7))));
+  float spec=pow(max(0.,dot(nrm,normalize(vec3(-.3,.45,.85)))),24.)*.7;
+  vec3 c=vC*dif+vec3(spec); float halo=pow(max(0.,1.-r),2.)*.35;
+  gl_FragColor=vec4(mix(vC,c,body),(body+halo*(1.-body))*vA); }`;
+const TUBE_VS=`varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
+const TUBE_FS=`varying vec2 vUv; uniform vec3 uC0,uC1; uniform float uSplit,uLen,uShift,uA;
+void main(){ float x=vUv.x*uLen; vec3 c=mix(uC0,uC1,smoothstep(uSplit-.02,uSplit+.02,vUv.x));
+  float w=.5+.5*sin((x-uShift)*6.2832/.032); float dash=smoothstep(.55,1.,w);
+  float ends=smoothstep(0.,.03,vUv.x)*smoothstep(1.,.97,vUv.x);
+  gl_FragColor=vec4(c,(.2+.4*dash)*uA*ends); }`;
+// ritmus: szívverés (gyors lökés, aztán lassú sodródás) vagy perisztaltikus hullám
+function rhythm(kind,t){
+  if(kind==='beat'){const ph=(t/830)%1; return .3+2.9*Math.exp(-Math.pow((ph-.12)/.07,2));}
+  if(kind==='peri')return 1+.65*Math.sin(t/1400*6.2832);
+  return 1;
 }
-const _M=new THREE.Matrix4(), _Q=new THREE.Quaternion(), _S=new THREE.Vector3(), _C=new THREE.Color();
+const rnd=(i,k)=>{const x=Math.sin(i*127.1+k*311.7)*43758.5453; return x-Math.floor(x);};
+function startFlow(key){
+  stopFlow(true);
+  const F=FLOWS[key], A=F.anim;
+  const strands=atRest(()=>F.strands.map(buildStrand).filter(Boolean));
+  if(!strands.length)return;
+  const s0=strands[0], nSteps=FX(key).steps.length;
+  // átlagos lassítás, hogy egy kör nagyjából F.dur ideig tartson
+  let wm=0; for(let i=0;i<200;i++)wm+=(A.slow||[])[s0.meta[s0.idxAt((i+.5)/200)].step]||1; wm/=200;
+  strands.forEach(s=>{
+    const len=s.curve.getLength(), cols=s.meta.map(m=>new THREE.Color(m.col??F.color));
+    const split=s.meta.findIndex((m,i)=>i&&m.col!==s.meta[0].col);
+    const tube=new THREE.Mesh(new THREE.TubeGeometry(s.curve,Math.max(120,Math.round(len*900)),.0024,8,false),
+      new THREE.ShaderMaterial({vertexShader:TUBE_VS,fragmentShader:TUBE_FS,transparent:true,depthTest:false,depthWrite:false,
+        uniforms:{uC0:{value:cols[0]},uC1:{value:split>0?cols[split]:cols[0]},uSplit:{value:split>0?(s.fr[split-1]+s.fr[split])/2:2},uLen:{value:len},uShift:{value:0},uA:{value:0}}}));
+    tube.renderOrder=10;
+    const n=A.n, g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n*3),3));
+    g.setAttribute('aColor',new THREE.BufferAttribute(new Float32Array(n*3),3));
+    g.setAttribute('aSize',new THREE.BufferAttribute(new Float32Array(n),1));
+    g.setAttribute('aAlpha',new THREE.BufferAttribute(new Float32Array(n),1));
+    const pts=new THREE.Points(g,new THREE.ShaderMaterial({vertexShader:PT_VS,fragmentShader:PT_FS,transparent:true,depthTest:false,depthWrite:false,uniforms:{uScale:{value:1}}}));
+    pts.renderOrder=11; pts.frustumCulled=false;
+    // részecskénként állandó véletlen: hely a felhőben, keringés iránya és sebessége, méret
+    s.P=[...Array(n)].map((_,i)=>({a:new THREE.Vector3(rnd(i,1)-.5,rnd(i,2)-.5,rnd(i,3)-.5).normalize(),
+      b:new THREE.Vector3(rnd(i,4)-.5,rnd(i,5)-.5,rnd(i,6)-.5).normalize(),r:Math.sqrt(rnd(i,7)),w:1.5+rnd(i,8)*2.5,ph:rnd(i,9)*6.28,
+      sz:.6+.4*rnd(i,10),j:rnd(i,11)-.5}));
+    Object.assign(s,{len,cols,tube,pts,tailF:(A.tail||0)/len});
+    flowG.add(tube,pts);
+  });
+  // lépésenként a szervek, amelyek felgyúlnak, amikor ott jár a menet
+  const glow=[...Array(nSteps)].map(()=>new Set());
+  F.strands.forEach(segs=>segs.forEach(([nm,,,st])=>{const m=organs.find(o=>o.userData.name===nm); if(m)glow[st].add(m);}));
+  if(F.ping)glow[nSteps-1]=new Set(glow.slice(0,-1).flatMap(x=>[...x]));
+  flow={key,strands,wm,u:0,p:0,shift:0,clock:0,last:performance.now(),paused:false,step:-1,glow,glowCol:new THREE.Color(F.color).convertSRGBToLinear()};
+  state.flow=key; state.flowCard=true;
+  applyAll(); flowFocus(F); renderSide(); syncFlowbar(); showCard();
+}
+function stopFlow(quiet){
+  if(!flow&&!state.flow)return;
+  flowG.children.slice().forEach(o=>{flowG.remove(o); o.geometry.dispose(); o.material.dispose();});
+  flow=null; state.flow=null; state.flowCard=false;
+  if(!quiet){applyAll(); syncFlowbar();}
+}
+const _P=new THREE.Vector3(), _O=new THREE.Vector3(), _C=new THREE.Color();
 function updateFlow(now){
   if(!flow)return;
-  const F=FLOWS[flow.key], {u,back}=flowPhase(now), gap=.016;
+  const F=FLOWS[flow.key], A=F.anim, s0=flow.strands[0];
+  const dt=flow.paused?0:Math.min(60,now-flow.last); flow.last=now; flow.clock+=dt;
+  const k=rhythm(A.rhythm,flow.clock);
+  let u, back=false;
+  if(F.ping){   // légzés: lassan induló és lassuló be- és kilégzés
+    flow.p=(flow.p+dt/F.dur)%2; back=flow.p>=1;
+    const q=back?flow.p-1:flow.p, e=.5-.5*Math.cos(Math.PI*q); u=back?1-e:e;
+    flow.shift+=(back?-1:1)*dt/F.dur*Math.PI*.5*Math.sin(Math.PI*q)*s0.len;
+  }else{
+    const w=(A.slow||[])[s0.meta[s0.idxAt(Math.min(1,flow.u))].step]||1;
+    const du=dt/F.dur*k*flow.wm/w;
+    const end=A.style==='bolus'?1+s0.tailF*1.2+.04:1;
+    flow.u+=du; if(flow.u>end)flow.u-=end;
+    flow.shift+=du*s0.len; u=flow.u;
+  }
+  const uc=Math.min(1,Math.max(0,u)), stepNow=back?FX(flow.key).steps.length-1:s0.meta[s0.idxAt(uc)].step;
+  const fadeIn=Math.min(1,flow.clock/600), t=flow.clock/1000;
+  const scale=renderer.domElement.height/(2*Math.tan(camera.fov*Math.PI/360));
   flow.strands.forEach(s=>{
-    for(let j=0;j<TRAIL;j++){
-      const uj=back?u+j*gap:u-j*gap, on=uj>=0&&uj<=1, uc=Math.min(1,Math.max(0,uj));
-      const sc=on?.011*(1-j/TRAIL*.65):0;
-      _M.compose(s.curve.getPointAt(uc),_Q,_S.set(sc,sc,sc)); s.dots.setMatrixAt(j,_M);
-      const m=s.meta[s.idxAt(uc)]; _C.set(back&&F.colorBack?F.colorBack:(m.col??F.color)); s.dots.setColorAt(j,_C);
-    }
-    s.dots.instanceMatrix.needsUpdate=true; s.dots.instanceColor.needsUpdate=true;
-    // a menet elejét halványan pulzáló fénykör jelzi
-    s.halo.position.copy(s.curve.getPointAt(u)); s.halo.scale.setScalar(.026+.005*Math.sin(now/180));
-    s.halo.material.color.set(back&&F.colorBack?F.colorBack:(s.meta[s.idxAt(u)].col??F.color));
+    const g=s.pts.geometry, pos=g.attributes.position.array, col=g.attributes.aColor.array, sz=g.attributes.aSize.array, al=g.attributes.aAlpha.array, n=s.P.length;
+    s.pts.material.uniforms.uScale.value=scale;
+    const tu=s.tube.material.uniforms; tu.uShift.value=flow.shift; tu.uA.value=fadeIn;
+    s.P.forEach((q,i)=>{
+      let ui, a=1, size=A.size*q.sz;
+      if(A.style==='bolus'){
+        const f=i/n; ui=u-f*s.tailF+q.j*s.tailF*.35;
+        a=Math.pow(1-f,.6); size*=1-.35*f;
+      }else if(A.style==='stream'){
+        ui=((u+(i+q.j*.8)/n)%1+1)%1;
+        size*=1+.35*Math.max(0,k-1)/2.2;   // a szívverés lökésekor a részecskék is megnőnek
+      }else{ // fill: a levegőoszlop a légcső tetejétől a menet elejéig ér, benne a részecskék sodródnak
+        const d=((i/n+q.j*.3/n+(back?-1:1)*t*.22)%1+1)%1; ui=u*d;
+        a=.35+.65*d; size*=.7+.5*d;
+      }
+      const vis=ui>=0&&ui<=1; ui=Math.min(1,Math.max(0,ui));
+      // a csövek végein halványul el (nem pattan elő a semmiből)
+      a*=vis?Math.min(1,ui/.03+.15)*Math.min(1,(1-ui)/.03+.1):0;
+      const m=s.meta[s.idxAt(ui)], wob=(A.wob||[])[m.step]||1, rr=A.rad*wob*q.r, ang=q.ph+t*q.w*(.6+wob*.5);
+      s.curve.getPointAt(ui,_P);
+      _O.copy(q.a).multiplyScalar(Math.cos(ang)*rr).addScaledVector(q.b,Math.sin(ang)*rr); _P.add(_O);
+      pos[i*3]=_P.x; pos[i*3+1]=_P.y; pos[i*3+2]=_P.z;
+      // szín: a vérnél a tüdő után kékből pirosba vált, a kilégzett levegő szürkés
+      if(back&&F.colorBack)_C.set(F.colorBack); else{const j=s.idxAt(ui); _C.copy(s.cols[j]);}
+      col[i*3]=_C.r; col[i*3+1]=_C.g; col[i*3+2]=_C.b;
+      sz[i]=size; al[i]=a*fadeIn;
+    });
+    g.attributes.position.needsUpdate=g.attributes.aColor.needsUpdate=g.attributes.aSize.needsUpdate=g.attributes.aAlpha.needsUpdate=true;
   });
-  const st=back?FX(flow.key).steps.length-1:flow.strands[0].meta[flow.strands[0].idxAt(u)].step;
-  if(st!==flow.step){flow.step=st; markFlowStep();}
+  // az a szerv, ahol éppen jár a menet, finoman felizzik
+  if(stepNow!==flow.step){flow.step=stepNow; applyAll(); markFlowStep();}
+  const pulse=.1+.08*(.5+.5*Math.sin(t*5));
+  flow.glow[stepNow].forEach(m=>{m.material.emissive.copy(flow.glowCol); m.material.emissiveIntensity=pulse;});
 }
 function markFlowStep(){document.querySelectorAll('#card .steps li').forEach(li=>li.classList.toggle('on',flow&&+li.dataset.st===flow.step));}
 // egy lépésre kattintva oda ugrik a menet
 function jumpStep(i){
-  const F=FLOWS[flow.key], X=FX(flow.key), now=flow.paused?flow.pauseAt:performance.now();
-  const el=F.ping&&i===X.steps.length-1?F.dur:flow.strands[0].stepStart(i)*F.dur;
-  flow.t0=now-el; flow.step=-1; updateFlow(performance.now());
+  const F=FLOWS[flow.key], X=FX(flow.key), st=flow.strands[0].stepStart(i);
+  if(F.ping)flow.p=i===X.steps.length-1?1:Math.acos(1-2*Math.min(.999,st+.02))/Math.PI;
+  else flow.u=st+(F.anim.style==='bolus'?flow.strands[0].tailF*.6:.01);
+  flow.step=-1;
 }
 function renderFlow(){
   const X=FX(state.flow), el=$('card');
@@ -1240,7 +1321,7 @@ function renderFlow(){
     <p class="note" style="margin-top:8px">${t('fTip')}</p>
     <div class="acts"><button class="btn" id="f-pause">${flow.paused?t('fPlay'):t('fPause')}</button><button class="btn" id="f-stop">${t('fStop')}</button></div></div>`;
   el.querySelectorAll('[data-st] button').forEach(b=>b.onclick=()=>jumpStep(+b.parentNode.dataset.st));
-  $('f-pause').onclick=()=>{const now=performance.now(); if(flow.paused){flow.t0+=now-flow.pauseAt; flow.paused=false;}else{flow.paused=true; flow.pauseAt=now;} renderFlow();};
+  $('f-pause').onclick=()=>{flow.paused=!flow.paused; renderFlow();};
   $('f-stop').onclick=()=>{stopFlow(); renderSide();};
   markFlowStep();
 }
